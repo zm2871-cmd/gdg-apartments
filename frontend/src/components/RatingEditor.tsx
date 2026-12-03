@@ -31,7 +31,7 @@ export function RatingEditor() {
       catch (error) { setError(error instanceof Error ? error.message : 'Could not save preferences.') }
       finally { setPending(false) }
     }}>
-      <p className="muted">{housing.mode === 'mock' ? 'Sample weights adjust the demonstration comparison score. Preferences are saved on this device.' : session ? 'Weights apply to categories with comparable data. Preferences are saved to your account.' : 'Sign in to save your priorities to your account.'}</p>
+      <p className="muted">{housing.mode === 'mock' ? 'Sample weights change the comparison. Saved on this device.' : session ? 'Weights apply to comparable data and are saved to your account.' : 'Sign in to save priorities.'}</p>
       <fieldset className="rating-mode"><legend>Weighting mode</legend>
         {modes.map(([mode, label]) => <label key={mode}>
           <input type="radio" name={id + '-mode'} value={mode} checked={draft.mode === mode}
@@ -40,7 +40,7 @@ export function RatingEditor() {
           {label}
         </label>)}
       </fieldset>
-      {!options.supportsAdvanced && <p className="muted">Advanced weighting requires subcategory scores from the API.</p>}
+      {!options.supportsAdvanced && <p className="muted">Advanced weights need more detailed scores.</p>}
       {draft.mode === 'default' ? <dl className="default-weights">
         {options.defaults ? categories.map(category => <div key={category}><dt>{categoryLabels[category]}</dt><dd>{options.defaults?.[category]} / 5</dd></div>)
           : <div><dt>Provider defaults</dt><dd>Managed by the scoring provider</dd></div>}

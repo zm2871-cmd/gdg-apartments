@@ -65,7 +65,12 @@ export type NearbyMarker = {
   point: ({ kind: 'illustration'; x: number; y: number } | ({ kind: 'geographic' } & Coordinates))
 }
 export type HistoricalChange = { id: string; title: string; description: string; period: string }
+export type InteriorPhoto = {
+  buildingId: string; address: string; unit: string; imageUrl: string; listingUrl: string
+  caption: string; attribution: string; license: string; kind: 'interior'; authorized: true; verifiedMatch: true
+}
 export type BuildingReport = {
+  interiorPhotos?: InteriorPhoto[]
   building: Building
   checkedAt: string
   summary: string | null

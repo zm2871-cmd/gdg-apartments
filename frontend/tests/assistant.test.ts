@@ -38,7 +38,7 @@ describe('assistant adapter', () => {
       .mockRejectedValueOnce(new TypeError('offline'))
     const adapter = new ApiAssistantAdapter(new ApiClient('/api', fetcher))
     await expect(adapter.send(input)).rejects.toMatchObject({ status: 429, message: 'rate limit' })
-    await expect(adapter.send(input)).rejects.toThrow(/unexpected response/)
+    await expect(adapter.send(input)).rejects.toThrow(/unexpected response/i)
     await expect(adapter.send(input)).rejects.toThrow(/different building/)
     await expect(adapter.send(input)).rejects.toThrow(/unreachable/)
   })

@@ -44,7 +44,7 @@ export default function AccountPage() {
   return <div className="container page narrow-page">
     <div className="page-heading"><p className="eyebrow"><UserRound size={15} /> Account access</p>
       <h1>{firstVisit ? 'Set your priorities' : 'Your account'}</h1>
-      {firstVisit && <p>Tell us which building issues matter most to you. You can change your choices later.</p>}</div>
+      {firstVisit && <p>Choose your priorities. Change them anytime.</p>}</div>
     {!auth.available ? <EmptyState title="Account access is unavailable"
       action={<Link className="button primary" to="/saved">View saved properties</Link>}>Demonstration properties are saved in this browser.</EmptyState> :
       sessionLoading ? <Skeleton variant="rows" label="Checking account session" count={1} /> :
@@ -52,7 +52,7 @@ export default function AccountPage() {
         {sessionError && <ErrorPanel message={sessionError} />}
         {session ? <><p>Signed in as {session.email}</p>
           <div className="account-priorities"><h2>{firstVisit ? 'What matters most to you?' : 'Your building priorities'}</h2>
-            <p>Set each priority from 0 (not important to your comparison) to 5 (most important). These choices change how your shortlisted buildings are compared; they do not change the underlying records.</p>
+            <p>Rate priorities from 0 (least) to 5 (most). This changes the ranking, not the records.</p>
             <form className="priority-form" onSubmit={savePriorities}>
               <fieldset className="priority-list"><legend className="sr-only">Building priorities</legend>
                 {categories.map(category => <div className="priority-row" key={category}>
@@ -78,7 +78,7 @@ export default function AccountPage() {
           catch (error) { setError(error instanceof Error ? error.message : 'Could not send a sign-in link.') }
           finally { setPending(false) }
         }}>
-          <h2>Sign in by email</h2><p>We’ll send a link to sign in and access your saved properties.</p>
+          <h2>Sign in by email</h2><p>Get a sign-in link by email.</p>
           <label htmlFor="account-email">Email address</label><input required type="email" id="account-email" maxLength={254}
             value={email} autoComplete="email" onChange={event => setEmail(event.target.value)} />
           <button type="submit" className="button primary" disabled={pending}>{pending ? 'Sending…' : 'Send sign-in link'}</button>

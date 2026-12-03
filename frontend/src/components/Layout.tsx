@@ -50,7 +50,7 @@ export function Layout() {
     {housing.mode === 'mock' && <div className="demo-banner"><div className="container">
       <strong>Demonstration · sample data only.</strong> Explore the experience using fictional NYC building reports.
     </div></div>}
-    <main id="main" tabIndex={-1}><Outlet /></main>
+    <main id="main" tabIndex={-1}><div className="page-transition" key={pathname}><Outlet /></div></main>
     <footer className="site-footer"><Skyline className="footer-skyline" /><div className="container footer-inner">
       <Brand /><Link to="/how-it-works" className="text-link">Sources and limitations <ChevronRight size={16} /></Link>
     </div></footer>

@@ -1,110 +1,116 @@
-// Original line art: a one-point-perspective NYC street lined with walk-up apartment buildings
-// (windows, fire escapes, rooftop water towers).
-// Geometry is projected from simple 3D coordinates so everything converges on one vanishing point.
+import { useId } from 'react'
 
+// Every curb, facade, window, and roof shares the same perspective projection.
 const WIDTH = 1440
-const HEIGHT = 560
-const VANISH_X = 760
-const HORIZON = 250
-const FOCAL = 620
-const EYE = 1.7        // camera height, metres
-const STREET = 9       // facade distance from the centre of the street
-const STORY = 3.2
+const HEIGHT = 700
+const VANISH_X = 950
+const HORIZON = 300
+const FOCAL = 690
+const EYE = 4.2
+const STREET = 12
+const STORY = 3.1
 
 type Point = [number, number]
 const project = (x: number, y: number, z: number): Point =>
   [VANISH_X + FOCAL * x / z, HORIZON + FOCAL * (EYE - y) / z]
 const line = (a: Point, b: Point) => `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`
 const quad = (points: Point[]) => 'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z'
-
 function random(seed: number) {
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  return () => (seed = seed * 16807 % 2147483647) / 2147483647
 }
-
-type Building = { side: -1 | 1; start: number; end: number; stories: number; tower: boolean; fireEscape: boolean }
-
+type Building = { side: -1 | 1; start: number; end: number; stories: number; depth: number; tower: boolean; fireEscape: boolean }
 function street(): Building[] {
   const next = random(29)
   const buildings: Building[] = []
   for (const side of [-1, 1] as const) {
-    let z = 3.5
-    while (z < 150) {
-      if (z > 40 && z < 52) { z = 52; continue }   // a cross street
-      const depth = 6 + next() * 6
-      buildings.push({ side, start: z, end: z + depth, stories: 4 + Math.floor(next() * 3), tower: next() > .55, fireEscape: next() > .4 })
-      z += depth + (next() > .8 ? 1.5 : 0)
+    let z = 13
+    while (z < 200) {
+      const length = 8 + next() * 7
+      buildings.push({ side, start: z, end: z + length, stories: 4 + Math.floor(next() * 3), depth: 7 + next() * 4,
+        tower: next() > .5, fireEscape: next() > .35 })
+      z += length + .8
     }
   }
-  return buildings
+  // Paint far-to-near so solid building faces hide geometry behind them.
+  return buildings.sort((a, b) => b.start - a.start)
 }
-
-function drawBuilding(b: Building) {
-  const x = b.side * STREET
-  const height = b.stories * STORY + 1
-  const parts: string[] = []
-  const corner = (y: number, z: number) => project(x, y, z)
-  // Facade outline and cornice
-  parts.push(quad([corner(0, b.start), corner(height, b.start), corner(height, b.end), corner(0, b.end)]))
-  parts.push(line(corner(height + .5, b.start), corner(height + .5, b.end)))
-  parts.push(line(corner(height, b.start), corner(height + .5, b.start)))
-  // Floor lines and windows
-  const bays = Math.max(2, Math.round((b.end - b.start) / 2.4))
-  const bay = (b.end - b.start) / bays
-  for (let story = 0; story < b.stories; story++) {
-    const base = story * STORY + 1
-    if (story > 0) parts.push(line(corner(base, b.start), corner(base, b.end)))
-    for (let i = 0; i < bays; i++) {
-      const z0 = b.start + i * bay + bay * .3, z1 = z0 + bay * .4
-      parts.push(quad([project(x, base + .9, z0), project(x, base + 2.4, z0), project(x, base + 2.4, z1), project(x, base + .9, z1)]))
-    }
-  }
-  // Fire escape: a platform per floor with a ladder zig-zagging up the front
-  if (b.fireEscape && b.end - b.start > 7) {
-    const z0 = b.start + 1.2, z1 = b.start + 4.4, out = x - b.side * .9
-    for (let story = 1; story < b.stories; story++) {
-      const y = story * STORY + 1
-      parts.push(line(project(out, y, z0), project(out, y, z1)))
-      parts.push(line(project(out, y + 1, z0), project(out, y + 1, z1)))
-      const [from, to] = story % 2 ? [z0, z1] : [z1, z0]
-      if (story < b.stories - 1) parts.push(line(project(out, y, from), project(out, y + STORY, to)))
-    }
-  }
-  // Rooftop water tower, set back from the street
-  if (b.tower) {
-    const tx = x + b.side * 3.5, tz = (b.start + b.end) / 2, top = height + .5
-    for (const dx of [-1, 1]) parts.push(line(project(tx + dx, top, tz), project(tx + dx * .8, top + 2.2, tz)))
-    parts.push(quad([project(tx - 1.3, top + 2.2, tz), project(tx - 1.3, top + 4.6, tz), project(tx + 1.3, top + 4.6, tz), project(tx + 1.3, top + 2.2, tz)]))
-    parts.push(quad([project(tx - 1.5, top + 4.6, tz), project(tx, top + 5.8, tz), project(tx + 1.5, top + 4.6, tz)]))
-  }
-  return parts.join('')
-}
-
 const buildings = street()
-const near = buildings.filter(b => b.start < 30).map(drawBuilding).join('')
-const far = buildings.filter(b => b.start >= 30).map(drawBuilding).join('')
 
-// Street surface: curbs, centre line and a distant row of buildings closing the view
-const ground = [
-  line(project(-STREET + 3, 0, 2.5), project(-STREET + 3, 0, 400)),
-  line(project(STREET - 3, 0, 2.5), project(STREET - 3, 0, 400)),
-  ...Array.from({ length: 22 }, (_, i) => line(project(0, 0, 4 + i * i * .55), project(0, 0, 5.2 + i * i * .55))),
-].join('')
-const distant = (() => {
-  const next = random(7), parts: string[] = []
-  for (let x = -60; x < 60;) {
-    const width = 8 + next() * 14, height = 25 + next() * 70
-    parts.push(quad([project(x, 0, 300), project(x, height, 300), project(x + width, height, 300), project(x + width, 0, 300)]))
-    x += width
+function BuildingFacade({ building: b }: { building: Building }) {
+  const x = b.side * STREET
+  const outer = x + b.side * b.depth
+  const height = b.stories * STORY + .8
+  const corner = (y: number, z: number) => project(x, y, z)
+  const facade = quad([corner(0, b.start), corner(height, b.start), corner(height, b.end), corner(0, b.end)])
+  const side = quad([corner(0, b.start), project(outer, 0, b.start), project(outer, height, b.start), corner(height, b.start)])
+  const roof = quad([corner(height, b.start), project(outer, height, b.start), project(outer, height, b.end), corner(height, b.end)])
+  const details: string[] = []
+  const windows: string[] = []
+  const bays = Math.max(2, Math.round((b.end - b.start) / 2.8))
+  const bay = (b.end - b.start) / bays
+  for (let floor = 0; floor < b.stories; floor++) {
+    const base = floor * STORY
+    if (floor) details.push(line(corner(base, b.start), corner(base, b.end)))
+    for (let i = 0; i < bays; i++) {
+      const z0 = b.start + (i + .28) * bay
+      const z1 = z0 + bay * .4
+      windows.push(quad([corner(base + .9, z0), corner(base + 2.3, z0), corner(base + 2.3, z1), corner(base + .9, z1)]))
+      // Window sill and a fine central mullion, both on the facade plane.
+      details.push(line(corner(base + .85, z0 - .08), corner(base + .85, z1 + .08)))
+      details.push(line(corner(base + .9, (z0 + z1) / 2), corner(base + 2.3, (z0 + z1) / 2)))
+    }
   }
-  return parts.join('')
-})()
+  details.push(line(corner(height + .3, b.start), corner(height + .3, b.end)))
+  const escape: string[] = []
+  if (b.fireEscape) {
+    const z0 = b.start + 1.5, z1 = Math.min(b.start + 4.5, b.end - 1), out = x - b.side * .7
+    for (let floor = 1; floor < b.stories; floor++) {
+      const y = floor * STORY
+      escape.push(quad([corner(y, z0), project(out, y, z0), project(out, y, z1), corner(y, z1)]))
+      escape.push(line(project(out, y + .8, z0), project(out, y + .8, z1)))
+      escape.push(line(project(out, y, z0), project(out, y + .8, z0)))
+      escape.push(line(project(out, y, z1), project(out, y + .8, z1)))
+      if (floor < b.stories - 1) escape.push(line(project(out, y, floor % 2 ? z0 : z1), project(out, y + STORY, floor % 2 ? z1 : z0)))
+    }
+  }
+  const tower: string[] = []
+  if (b.tower) {
+    const tx = x + b.side * 3, tz = (b.start + b.end) / 2
+    for (const dx of [-.7, .7]) tower.push(line(project(tx + dx, height, tz), project(tx + dx, height + 1.8, tz)))
+    tower.push(quad([project(tx - 1, height + 1.8, tz), project(tx - 1, height + 4, tz), project(tx + 1, height + 4, tz), project(tx + 1, height + 1.8, tz)]))
+    tower.push(quad([project(tx - 1.2, height + 4, tz), project(tx, height + 5, tz), project(tx + 1.2, height + 4, tz)]))
+  }
+  return <g opacity={b.start > 80 ? .42 : b.start > 40 ? .65 : .9}>
+    <path d={side} className="street-wall-return" />
+    <path d={roof} className="street-roof" />
+    <path d={facade} className={b.side === -1 ? 'street-wall-lit' : 'street-wall-shaded'} />
+    <path d={windows.join('')} className="street-windows" />
+    <path d={details.join('')} className="street-detail" />
+    <path d={escape.join('')} className="street-escape" />
+    <path d={tower.join('')} className="street-tower" />
+  </g>
+}
+const surface = (x0: number, x1: number) => quad([project(x0, 0, 8), project(x1, 0, 8), project(x1, 0, 300), project(x0, 0, 300)])
+const paving = Array.from({ length: 17 }, (_, i) => 17 + i * i * .8).flatMap(z => [
+  line(project(-STREET, 0, z), project(-8, 0, z)), line(project(8, 0, z), project(STREET, 0, z)),
+]).join('')
+const lanes = Array.from({ length: 18 }, (_, i) => line(project(0, 0, 12 + i * i * .8), project(0, 0, 14 + i * i * .8))).join('')
 
 export function StreetScene({ className }: { className?: string }) {
-  return <svg className={className} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <g className="street-lines" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
-      <path className="street-far" d={distant + far} />
-      <path className="street-ground" d={ground} />
-      <path className="street-near" d={near} />
-    </g>
+  const id = useId().replace(/:/g, '')
+  return <svg className={className} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={id + '-road'} x1="0" y1="1" x2="0" y2="0"><stop stopColor="#cbdad4" stopOpacity=".38" /><stop offset="1" stopColor="#fff" stopOpacity=".1" /></linearGradient>
+      <radialGradient id={id + '-haze'} cx="66%" cy="43%" r="48%"><stop stopColor="#fff" stopOpacity=".8" /><stop offset=".7" stopColor="#fff" stopOpacity="0" /></radialGradient>
+      <linearGradient id={id + '-light'}><stop stopColor="#fff" stopOpacity=".35" /><stop offset=".65" stopColor="#fff" stopOpacity="0" /></linearGradient>
+    </defs>
+    <path d={surface(-8, 8)} fill={`url(#${id}-road)`} />
+    <g className="street-sidewalk"><path d={surface(-STREET, -8)} /><path d={surface(8, STREET)} /></g>
+    <path className="street-paving" d={paving} />
+    <path className="street-curb" d={line(project(-8, 0, 8), project(-8, 0, 300)) + line(project(8, 0, 8), project(8, 0, 300))} />
+    <path className="street-lanes" d={lanes} />
+    {buildings.map(b => <BuildingFacade key={b.side + '-' + b.start} building={b} />)}
+    <rect width={WIDTH} height={HEIGHT} fill={`url(#${id}-haze)`} />
+    <rect width={WIDTH} height={HEIGHT} fill={`url(#${id}-light)`} />
   </svg>
 }

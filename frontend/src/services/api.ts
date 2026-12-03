@@ -27,7 +27,16 @@ const sourceCoverage = z.object({
   source: z.string(), status: z.enum(['ok', 'error', 'unmatched', 'truncated', 'stale']),
   checkedAt: date, count: z.number().int().nonnegative(), message: z.string().optional(),
 })
+const interiorPhotoSchema = z.object({
+  buildingId: id, address: z.string().trim().min(1), unit: z.string().trim().min(1).max(50),
+  imageUrl: z.url().refine(value => new URL(value).protocol === 'https:'),
+  listingUrl: z.url().refine(value => new URL(value).protocol === 'https:'),
+  caption: z.string().trim().min(1), attribution: z.string().trim().min(1), license: z.string().trim().min(1),
+  kind: z.literal('interior'), authorized: z.literal(true), verifiedMatch: z.literal(true),
+})
 const reportSchema = z.object({
+  // Malformed/unverified photo metadata must not prevent the public report loading.
+  interiorPhotos: z.array(z.unknown()).optional(),
   identity, records: z.array(evidence), coverage: z.array(sourceCoverage), checkedAt: date, demo: z.boolean(),
   scores: z.array(z.object({
     category, grade: letter.nullable(), count: z.number().int().nonnegative(), explanation: z.string(),
@@ -72,16 +81,16 @@ export class ApiClient {
       })
     } catch (error) {
       if (options.signal?.aborted) throw error
-      throw new ServiceError('The service is unreachable. Check your connection and try again.')
+      throw new ServiceError('Service unreachable. Check your connection.')
     }
     const payload: unknown = await response.json().catch(() => null)
     if (options.signal?.aborted) options.signal.throwIfAborted()
     if (!response.ok) {
       const parsed = z.object({ error: z.object({ message: z.string() }) }).safeParse(payload)
-      throw new ServiceError(parsed.success ? parsed.data.error.message : 'The service could not complete this request.', response.status)
+      throw new ServiceError(parsed.success ? parsed.data.error.message : 'Request failed. Try again.', response.status)
     }
     const parsed = schema.safeParse(payload)
-    if (!parsed.success) throw new ServiceError('The service returned an unexpected response.')
+    if (!parsed.success) throw new ServiceError('Unexpected response. Try again.')
     return parsed.data
   }
 }
@@ -131,7 +140,7 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
     const usable = relevant.some(row => ['ok', 'truncated', 'stale'].includes(row.status))
     return {
       category, letter: score?.grade ?? null,
-      description: score?.explanation ?? 'No evaluation was supplied for this category.',
+      description: score?.explanation ?? 'No grade available.',
       count: usable || (score?.count ?? 0) > 0 ? score?.count : undefined,
       coverage: complete ? 'available' : usable ? 'limited' : 'unavailable',
       sources: [...new Map([...relevant.map(row => row.source), ...issues.filter(issue => issue.category === category).map(issue => issue.source)]
@@ -143,6 +152,12 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
     }
   })
   return {
+    interiorPhotos: value.demo ? [] : (value.interiorPhotos ?? []).flatMap(photo => {
+      const parsed = interiorPhotoSchema.safeParse(photo)
+      if (!parsed.success || parsed.data.buildingId !== value.identity.id ||
+        parsed.data.address.toUpperCase().replace(/\s+/g, ' ').trim() !== value.identity.address.toUpperCase().replace(/\s+/g, ' ').trim()) return []
+      return [parsed.data]
+    }),
     building: mapBuilding(value.identity, value.demo), checkedAt: value.checkedAt,
     summary: null, grades, overall: null, issues, coverage, confidence: matchLabels[value.identity.confidence],
     nearby: issues.flatMap(issue => issue.scope === 'nearby' && issue.position ?
@@ -182,7 +197,7 @@ export class ApiHousingDataProvider implements HousingDataProvider {
     if (ids.length < 2 || ids.length > 3 || new Set(ids).size !== ids.length) {
       throw new ServiceError('Choose two or three distinct buildings.', 400)
     }
-    if (preferences?.mode === 'advanced') throw new ServiceError('The current API supports category weights only.', 400)
+    if (preferences?.mode === 'advanced') throw new ServiceError('Only category weights are supported.', 400)
     const validation = preferences && validatePreferences(preferences, this.scoring)
     if (validation) throw new ServiceError(validation, 400)
     const result = await this.client.request('/compare', comparisonSchema, {

@@ -45,9 +45,9 @@ export function fallbackAdvice(report: Report) {
     ? 'Some sources are missing, incomplete, or out of date.'
     : 'Public records may not reflect current conditions.';
 
-  return `I can’t answer your question while AI is unavailable, but here’s a quick summary of the retrieved records.\n\n${findings.length
+  return `AI is unavailable. Here is a records summary, not an answer to your question.\n\n${findings.length
     ? findings.map(({category,count}) => `- **${labels[category]}:** ${count} record${count === 1 ? '' : 's'} returned`).join('\n')
-    : 'No records were returned. That does not confirm the building is free of issues.'}\n\n${coverageNote} These records can include complaints, inspections, filings, or violations, including nearby or tax-lot concerns; they don’t confirm conditions in your apartment or whether repairs were completed.\n\nAsk management which reported issues remain unresolved and request dated repair documentation. You can review the details in the building report.`;
+    : 'No records returned. Issues may still exist.'}\n\n${coverageNote} Records include complaints, inspections, filings, or violations at the building, tax lot, or nearby. They do not confirm conditions in your unit or completed repairs.\n\nAsk management about unresolved issues and dated repair records.`;
 }
 
 export async function buildingAdvice(report: Report, question: string) {
@@ -65,8 +65,8 @@ export async function buildingAdvice(report: Report, question: string) {
 Answer the renter's actual question first, with a short, direct answer in the first one or two sentences. If the records cannot answer it, say what is unknown immediately.
 Use clear, conversational language an average NYC renter can understand. Skip greetings, self-introductions, formal preambles, jargon, and phrases such as "As your Hearthstone Hub apartment advisor".
 Then give only the most relevant supporting evidence from the supplied report, prioritizing useful findings over a record-by-record inventory. Include a date or plain-language source name when it helps someone verify a claim in the building report. Do not print internal record IDs, external IDs, BBL, BIN, HPD IDs, or technical source references unless the renter specifically requests them.
-Aim for about 150–250 words for most questions. Simple questions can be shorter; complex questions may be longer when needed to answer accurately. Do not pad the answer to meet a word count.
-Use short paragraphs and, when helpful, a few bullets (usually no more than three to five). Use Markdown bold sparingly for important findings. Avoid headings for ordinary answers; use them only when a complex answer needs structure. Do not repeat the same finding or disclaimer.
+Keep most answers to 60–100 words: two to four short sentences or up to three bullets. Use plain words. Expand only when accuracy requires it or the renter asks for detail. Never pad or truncate an answer to meet a word count.
+Use short paragraphs and, when helpful, a few bullets (no more than three unless requested). Use Markdown bold sparingly for important findings. Avoid headings for ordinary answers; use them only when a complex answer needs structure. Do not repeat the same finding or disclaimer.
 Only add a practical next step or landlord question when it helps answer the renter's question.
 How the report is organized: \`counts\` has exact totals per category, split into building or tax-lot records by type (violation, inspection, filing, complaint) and nearby records. Take any number you state from \`counts\`, and never merge types: violations and inspections are not complaints. \`buildingRecords\` lists the building's and tax lot's own records, newest first. \`nearbyComplaints\` summarizes 311 complaints within about 200 meters; that is neighborhood context, not a building condition.
 Use only the supplied building report for building-specific facts. Never invent rent prices, neighborhood, repair histories, resolutions, amenities, legal compliance, or current conditions. Do not interpret a record's positive flag or status as proof of completed repairs without explicit supporting evidence.

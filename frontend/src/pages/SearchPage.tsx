@@ -42,7 +42,7 @@ export default function SearchPage() {
 
   return <div className="container page narrow-page">
     <div className="page-heading"><p className="eyebrow">NYC address lookup</p><h1>Find a building</h1>
-      <p>Search a street address to see its building report and surrounding issues.</p></div>
+      <p>Enter an address to view its report.</p></div>
     <AddressSearch key={query} initial={query} onSearch={value => { pendingResult.current?.abort(); setOpening(''); setOpenError(''); setParams({ q: value }) }} onChoose={open} />
     <div className="search-results">
       {openError && <ErrorPanel message={openError} />}
@@ -53,12 +53,12 @@ export default function SearchPage() {
             <span><strong>{building.address}</strong><small>{locality(building)}</small></span><ArrowRight size={18} className="result-arrow" />
           </Link>
         </li>)}</ul>
-      </> : <EmptyState title="Enter an NYC address">Start with the street number and street name.</EmptyState>)}
-      {query && !eligible && <EmptyState title="Check the search address">Enter an address between 3 and 120 characters.</EmptyState>}
+      </> : <EmptyState title="Enter an NYC address">Enter a street number and name.</EmptyState>)}
+      {query && !eligible && <EmptyState title="Check the search address">Use 3–120 characters.</EmptyState>}
       {eligible && (state.status === 'loading' ? <Skeleton label="Loading search results" variant="rows" /> :
         state.status === 'error' ? <ErrorPanel message={state.error.message} retry={retry} /> :
           state.data.length === 0 ? <EmptyState title="No matching addresses">
-            {housing.mode === 'mock' ? 'Try a sample address like 123 Example Street or 48 Sample Avenue.' : 'Try the street number, street name, and borough.'}
+            {housing.mode === 'mock' ? 'Try 123 Example Street or 48 Sample Avenue.' : 'Try the street number, street name, and borough.'}
           </EmptyState> : <>
             <div className="panel-heading results-heading"><h2>Search results</h2><span role="status">{state.data.length} {state.data.length === 1 ? 'address' : 'addresses'}</span></div>
             <ul className="result-list">{state.data.map(building => <li key={building.id}>

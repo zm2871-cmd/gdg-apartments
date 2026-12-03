@@ -182,7 +182,7 @@ describe('API adapter', () => {
       .mockRejectedValueOnce(new TypeError('offline'))
     const api = new ApiHousingDataProvider(new ApiClient('https://example.test/api', fetcher))
     await expect(api.searchBuildings('Sample')).rejects.toMatchObject({ message: 'Source unavailable.', status: 503 })
-    await expect(api.searchBuildings('Sample')).rejects.toThrow(/unexpected response/)
+    await expect(api.searchBuildings('Sample')).rejects.toThrow(/unexpected response/i)
     await expect(api.searchBuildings('Sample')).rejects.toThrow(/unreachable/)
   })
 })

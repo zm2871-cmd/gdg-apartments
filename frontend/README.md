@@ -84,3 +84,87 @@ The application calls the existing HTTP contracts through `ApiHousingDataProvide
 - **Report fields** such as overall grades, summaries, proximity, landlord questions, and snapshot-to-snapshot changes need backend values. The current trends endpoint supplies event-month counts. Historical changes stay unavailable until the server can supply a comparison of snapshots. The frontend distinguishes a missing change snapshot from a supplied snapshot with no changes.
 - **Assistant** has a typed service boundary and a report panel that passes stable building IDs. In API mode it calls `POST /api/ai/advice` with only the canonical building ID and latest question (up to 2,000 characters). Questions are independent, without conversation memory. The server retrieves the report and handles Gemini retries and labeled fallback summaries. Mock/sample reports remain disabled. `GEMINI_API_KEY` stays in the backend environment; never expose it through a `VITE_` variable.
 - **Tooling** runs from this package’s directory. If you place it in a project that scans nested packages, exclude `frontend/` from the parent TypeScript and ESLint checks.
+
+
+## Report map, imagery, and assistant drawer
+
+Live reports use their validated coordinates with the existing MapLibre map. Without
+`VITE_MAP_STYLE_URL`, the map uses attributed OpenStreetMap raster tiles. Configure
+a production tile provider with an appropriate usage plan for higher traffic; respect
+[OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+Only visible tiles are requested; there is no offline download or prefetch feature.
+Map failures leave the issue list available. Missing coordinates produce a clear
+placeholder; fictional reports retain their explicitly labeled illustrated map.
+
+Street View opens Google Maps at the report coordinates without a key. Optionally set
+`VITE_GOOGLE_MAPS_EMBED_KEY` to a **browser-visible**, referrer-restricted key with only
+Maps Embed API enabled, then rebuild the frontend. The user can opt into loading the
+embedded panorama. Do not reuse a server key or `GEMINI_API_KEY`. The Next.js CSP
+allows frames only from `https://www.google.com`. Google may show a nearby panorama,
+not the exact facade; coverage and capture dates vary. Iframe provider errors cannot
+always be detected cross-origin, so the external Street View link remains available.
+See [Google's embed setup](https://developers.google.com/maps/documentation/embed/quickstart).
+
+The current report API supplies no authorized listing-photo URLs, property matching,
+or photo attribution/license metadata. No listing photos are fetched or invented.
+A future licensed listing integration must supply that information and verify the
+property/unit match before displaying any photos.
+
+The report assistant opens in a responsive right-side modal drawer with a scrollable
+conversation, keyboard focus containment, Escape/close controls, reduced-motion
+support, and focus restoration. Closing it retains messages, draft text, and any
+in-flight request for the current report; navigating away cancels the request.
+Questions remain independent server requests, with no model conversation memory.
+
+
+Assistant answers use a brief client-side progressive reveal (at most 1.4 seconds)
+after the existing JSON endpoint has completed its retries, validation, and fallback
+handling. This is not token streaming from Gemini. The complete Markdown is parsed
+before its rendered text is revealed, preserving headings, emphasis, lists, spacing,
+and the existing link/image restrictions. Reduced-motion users and background tabs
+receive the full response immediately. Auto-follow pauses when the reader scrolls
+up; “Jump to latest” resumes it. Loading uses the shared skeleton shimmer.
+
+
+## Unit-matched interior gallery
+
+The optional `interiorPhotos` array on the building-report API response is ready for
+a **server-side licensed listing adapter**. No listing source is currently connected.
+The UI does not scrape real estate portals or infer apartment images from Street View.
+For each image, the adapter must supply:
+
+- `buildingId` and full `address` matching the report identity exactly (case/whitespace ignored for addresses).
+- A specific `unit`, `kind: "interior"`, and both `authorized: true` and `verifiedMatch: true`, set only after server verification.
+- HTTPS `imageUrl` and `listingUrl`, a descriptive `caption`, `attribution`, and the applicable `license`/display permission.
+
+Invalid, unauthorized, unmatched, and demo photos are omitted without breaking the
+report. Visitors explicitly select a unit before its gallery appears; photos from
+other units are never mixed into that gallery. Failed images have a readable fallback.
+These flags are a contract with the trusted backend, not proof of licensing by themselves.
+
+To activate live photos, arrange a licensed MLS/RESO feed, broker feed, or a direct
+listing-owner agreement, including image-display rights and attribution/caching rules.
+Obtain credentials from that provider and keep them server-side. The provider adapter
+must verify street address, borough/ZIP, unit, listing ID, media category, and rights
+before enriching the public report. RESO defines the standard but does not provide
+listings or API credentials: https://www.reso.org/reso-web-api/.
+
+## Themed street map and welcome motion
+
+The default MapLibre map now loads OpenFreeMap Liberty vector tiles and adjusts water,
+parks, residential land, and building fills/outlines to complementary warm neutrals. Streets and
+labels retain their original, legible styling; source attribution is preserved. A
+custom `VITE_MAP_STYLE_URL` is respected without recoloring. Failed vector styles fall
+back to the original attributed OSM raster map. Public-provider uptime is not guaranteed;
+configure a contracted/self-hosted provider as needed for production traffic.
+See https://openfreemap.org/quick_start/.
+
+The welcome hero uses an illustrative report preview instead of a decorative 3D
+building. The page keeps its mesh and NYC street line art on a predominantly white
+background, with charcoal controls and restrained warm accents. The old NYC eyebrow
+label and building hover animation have been removed. Home sections start visually hidden, rise and reveal on viewport entry, and reset
+after leaving the viewport so scrolling back replays the reveal. Keyboard focus
+always reveals a section, and content remains in the accessibility tree.
+Reduced-motion settings disable scroll reveals.
+Recent issues now use a bounded, keyboard-scrollable region instead of pagination;
+full issue descriptions are headings, with dates presented as secondary metadata.
