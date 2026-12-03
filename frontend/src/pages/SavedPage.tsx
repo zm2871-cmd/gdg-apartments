@@ -14,13 +14,13 @@ export default function SavedPage() {
 
   return <div className="container page">
     <div className="page-heading"><p className="eyebrow"><Bookmark size={15} /> Your shortlist</p>
-      <h1>Saved properties</h1><p>{housing.mode === 'mock' ? 'Revisit sample buildings saved in this browser.' : 'Revisit buildings saved to your account.'}</p></div>
+      <h1>Saved properties</h1><p>{housing.mode === 'mock' ? 'Sample buildings saved here.' : 'Your saved buildings.'}</p></div>
     {sessionLoading || savedLoading ? <Skeleton variant="rows" label="Loading saved properties" /> :
       auth.available && !session ? <EmptyState title="Sign in to view saved properties"
-        action={<Link className="button primary" to="/account">Go to account</Link>}>Saved reports are tied to your account.</EmptyState> :
+        action={<Link className="button primary" to="/account">Go to account</Link>}>Sign in to access your reports.</EmptyState> :
       savedError ? <ErrorPanel message={savedError} retry={retrySaved} /> :
       !count ? <EmptyState title="No saved properties yet" action={<Link className="button primary" to="/search">Search buildings</Link>}>
-        Save a building from its report to find it here.
+        Save a building to see it here.
       </EmptyState> : state.status === 'loading' ? <Skeleton variant="rows" label="Loading saved reports" count={Math.min(3, count)} /> :
       state.status === 'error' ? <ErrorPanel message={state.error.message} retry={retry} /> :
       <ul className="saved-list">{state.data.map((item, index) => item.status === 'fulfilled' ?
@@ -38,7 +38,7 @@ function UnavailableBuilding({ id, retry, remove }: { id: string; retry: () => v
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   return <li className="panel saved-card">
-    <div><h2>Saved report unavailable</h2><p className="muted">This building report could not be loaded.</p>
+    <div><h2>Saved report unavailable</h2><p className="muted">Could not load this report.</p>
       {error && <p role="alert" className="inline-error">{error}</p>}</div>
     <div className="action-row"><button className="button secondary" onClick={retry}>Try again</button>
       <button className="button secondary" disabled={loading} onClick={async () => {

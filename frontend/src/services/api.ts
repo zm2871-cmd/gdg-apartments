@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import {
-  categories, type Building, type BuildingReport, type Coverage, type Grade, type GradeCategory,
+  categories, type Building, type BuildingReport, type CategoryWeights, type Coverage, type Grade, type GradeCategory,
   type Issue, type RatingPreferences, type ScoringOptions, type Source,
 } from '../domain'
 import { ServiceError, type AuthAdapter, type HousingDataProvider, type SavedAdapter, type AssistantService } from './contracts'
-import { validatePreferences } from './preferences'
+import { validatePreferences, weightsSchema } from './preferences'
 
 const category = z.enum(categories)
 const id = z.string().min(1).max(150)
@@ -27,7 +27,16 @@ const sourceCoverage = z.object({
   source: z.string(), status: z.enum(['ok', 'error', 'unmatched', 'truncated', 'stale']),
   checkedAt: date, count: z.number().int().nonnegative(), message: z.string().optional(),
 })
+const interiorPhotoSchema = z.object({
+  buildingId: id, address: z.string().trim().min(1), unit: z.string().trim().min(1).max(50),
+  imageUrl: z.url().refine(value => new URL(value).protocol === 'https:'),
+  listingUrl: z.url().refine(value => new URL(value).protocol === 'https:'),
+  caption: z.string().trim().min(1), attribution: z.string().trim().min(1), license: z.string().trim().min(1),
+  kind: z.literal('interior'), authorized: z.literal(true), verifiedMatch: z.literal(true),
+})
 const reportSchema = z.object({
+  // Malformed/unverified photo metadata must not prevent the public report loading.
+  interiorPhotos: z.array(z.unknown()).optional(),
   identity, records: z.array(evidence), coverage: z.array(sourceCoverage), checkedAt: date, demo: z.boolean(),
   scores: z.array(z.object({
     category, grade: letter.nullable(), count: z.number().int().nonnegative(), explanation: z.string(),
@@ -35,7 +44,23 @@ const reportSchema = z.object({
 })
 const comparisonSchema = z.object({
   reports: z.array(reportSchema), common: z.array(category), missing: z.array(category),
-  ranked: z.array(z.object({ id, value: z.number().nullable() })),
+  ranked: z.array(z.object({ id, value: z.number().nullable(), grade: letter.nullable().optional() })),
+  method: z.enum(['relative_shortlist', 'synthetic_percentile']).optional(),
+  details: z.object({
+    status: z.enum(['ranked', 'tied', 'insufficient_evidence']),
+    reason: z.string(),
+    categories: z.array(z.object({
+      category, comparable: z.boolean(), reason: z.string().nullable(), sources: z.array(z.string()),
+      measure: z.enum(['per_100_units', 'nearby_200m']).nullable(), close: z.boolean().optional(),
+      values: z.array(z.object({
+        id, burden: z.number().nullable(), evidenceIds: z.array(id),
+        share: z.number().min(0).max(1).nullable().optional(), grade: letter.nullable().optional(),
+      })),
+    })),
+    priorities: z.object({
+      usedWeight: z.number(), totalWeight: z.number(), share: z.number().min(0).max(1), excluded: z.array(category),
+    }).optional(),
+  }).nullable().optional(),
 })
 
 export class ApiClient {
@@ -56,16 +81,16 @@ export class ApiClient {
       })
     } catch (error) {
       if (options.signal?.aborted) throw error
-      throw new ServiceError('The service is unreachable. Check your connection and try again.')
+      throw new ServiceError('Service unreachable. Check your connection.')
     }
     const payload: unknown = await response.json().catch(() => null)
     if (options.signal?.aborted) options.signal.throwIfAborted()
     if (!response.ok) {
       const parsed = z.object({ error: z.object({ message: z.string() }) }).safeParse(payload)
-      throw new ServiceError(parsed.success ? parsed.data.error.message : 'The service could not complete this request.', response.status)
+      throw new ServiceError(parsed.success ? parsed.data.error.message : 'Request failed. Try again.', response.status)
     }
     const parsed = schema.safeParse(payload)
-    if (!parsed.success) throw new ServiceError('The service returned an unexpected response.')
+    if (!parsed.success) throw new ServiceError('Unexpected response. Try again.')
     return parsed.data
   }
 }
@@ -88,8 +113,8 @@ const matchLabels = {
 }
 const kindLabels = { violation: 'Housing violation', inspection: 'Inspection', filing: 'Owner filing', complaint: '311 complaint' }
 const sourceNames: Record<GradeCategory, RegExp> = {
-  maintenance: /violation|311/i, heat: /violation|311/i, pests: /rodent|violation|311/i,
-  bedbugs: /bedbug/i, noise: /311/i,
+  maintenance: /violation|311 requests/i, heat: /violation|311 requests/i, pests: /rodent|violation|311 requests/i,
+  bedbugs: /bedbug/i, noise: /311 nearby noise/i,
 }
 
 function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
@@ -115,7 +140,7 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
     const usable = relevant.some(row => ['ok', 'truncated', 'stale'].includes(row.status))
     return {
       category, letter: score?.grade ?? null,
-      description: score?.explanation ?? 'No evaluation was supplied for this category.',
+      description: score?.explanation ?? 'No grade available.',
       count: usable || (score?.count ?? 0) > 0 ? score?.count : undefined,
       coverage: complete ? 'available' : usable ? 'limited' : 'unavailable',
       sources: [...new Map([...relevant.map(row => row.source), ...issues.filter(issue => issue.category === category).map(issue => issue.source)]
@@ -127,6 +152,12 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
     }
   })
   return {
+    interiorPhotos: value.demo ? [] : (value.interiorPhotos ?? []).flatMap(photo => {
+      const parsed = interiorPhotoSchema.safeParse(photo)
+      if (!parsed.success || parsed.data.buildingId !== value.identity.id ||
+        parsed.data.address.toUpperCase().replace(/\s+/g, ' ').trim() !== value.identity.address.toUpperCase().replace(/\s+/g, ' ').trim()) return []
+      return [parsed.data]
+    }),
     building: mapBuilding(value.identity, value.demo), checkedAt: value.checkedAt,
     summary: null, grades, overall: null, issues, coverage, confidence: matchLabels[value.identity.confidence],
     nearby: issues.flatMap(issue => issue.scope === 'nearby' && issue.position ?
@@ -166,7 +197,7 @@ export class ApiHousingDataProvider implements HousingDataProvider {
     if (ids.length < 2 || ids.length > 3 || new Set(ids).size !== ids.length) {
       throw new ServiceError('Choose two or three distinct buildings.', 400)
     }
-    if (preferences?.mode === 'advanced') throw new ServiceError('The current API supports category weights only.', 400)
+    if (preferences?.mode === 'advanced') throw new ServiceError('Only category weights are supported.', 400)
     const validation = preferences && validatePreferences(preferences, this.scoring)
     if (validation) throw new ServiceError(validation, 400)
     const result = await this.client.request('/compare', comparisonSchema, {
@@ -179,7 +210,9 @@ export class ApiHousingDataProvider implements HousingDataProvider {
     return {
       reports: ids.map(id => reports.get(id)!), weighted: result.ranked,
       sharedCategories: result.common, missingCategories: result.missing,
-      scoreLabel: 'Weighted burden percentile (lower = less recorded burden)',
+      scoreLabel: result.method === 'relative_shortlist'
+        ? 'Relative rank points (lower = fewer recorded issues)' : 'Weighted burden percentile (lower = less recorded burden)',
+      ...(result.method && { method: result.method, details: result.details }),
     }
   }
 }
@@ -189,11 +222,22 @@ export class ApiAuthAdapter implements AuthAdapter {
   constructor(private readonly client: ApiClient) {}
   async getSession(signal?: AbortSignal) {
     try {
-      return await this.client.request('/account', z.object({ email: z.email() }), { signal })
+      const account = await this.client.request('/account', z.object({ email: z.email(), preferences: z.unknown().optional() }), { signal })
+      const saved = weightsSchema.safeParse(account.preferences)
+      return { email: account.email, preferences: saved.success && Object.values(saved.data).some(Boolean) ? saved.data : null }
     } catch (error) {
       if (error instanceof ServiceError && error.status === 401) return null
       throw error
     }
+  }
+  async savePreferences(weights: CategoryWeights) {
+    const parsed = weightsSchema.safeParse(weights)
+    if (!parsed.success || !Object.values(parsed.data).some(Boolean)) {
+      throw new ServiceError('Set at least one priority above zero.', 400)
+    }
+    await this.client.request('/account', z.object({ saved: z.literal(true) }), {
+      method: 'PATCH', body: JSON.stringify(parsed.data),
+    })
   }
   async signIn(email: string) {
     const result = await this.client.request('/auth', z.object({ message: z.string() }), {

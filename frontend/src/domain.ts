@@ -65,7 +65,12 @@ export type NearbyMarker = {
   point: ({ kind: 'illustration'; x: number; y: number } | ({ kind: 'geographic' } & Coordinates))
 }
 export type HistoricalChange = { id: string; title: string; description: string; period: string }
+export type InteriorPhoto = {
+  buildingId: string; address: string; unit: string; imageUrl: string; listingUrl: string
+  caption: string; attribution: string; license: string; kind: 'interior'; authorized: true; verifiedMatch: true
+}
 export type BuildingReport = {
+  interiorPhotos?: InteriorPhoto[]
   building: Building
   checkedAt: string
   summary: string | null
@@ -92,10 +97,25 @@ export type ScoringOptions = {
 }
 export type BuildingComparison = {
   reports: BuildingReport[]
-  weighted: { id: string; value: number | null }[]
+  weighted: { id: string; value: number | null; grade?: Letter | null }[]
   sharedCategories: GradeCategory[]
   missingCategories: GradeCategory[]
   scoreLabel: string
+  method?: 'relative_shortlist' | 'synthetic_percentile'
+  details?: {
+    status: 'ranked' | 'tied' | 'insufficient_evidence'
+    reason: string
+    categories: {
+      category: GradeCategory
+      comparable: boolean
+      reason: string | null
+      sources: string[]
+      measure: 'per_100_units' | 'nearby_200m' | null
+      close?: boolean
+      values: { id: string; burden: number | null; evidenceIds: string[]; share?: number | null; grade?: Letter | null }[]
+    }[]
+    priorities?: { usedWeight: number; totalWeight: number; share: number; excluded: GradeCategory[] }
+  } | null
 }
 export type AssistantMessage = {
   id: string
