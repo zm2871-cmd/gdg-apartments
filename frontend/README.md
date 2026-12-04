@@ -136,5 +136,76 @@ These automated tests use synthetic sessions and mocked Auth responses. Real Goo
 - **Demo data** uses three fictional buildings, an illustrated map, sample questions, and synthetic comparison scores. Mock saved building IDs use separate versioned storage keys for anonymous visitors and each Supabase user. Anonymous saves stay in their existing key. The demo shortlist and preferences remain device-local. Signed-in API users save buildings and rating priorities to their account.
 - **Ratings** support default, category, and subcategory preferences in mock mode. The mock scoring service weights grades shared by the selected properties and uses a subcategory only when each selected property has a score for it. The current backend supports category weights. The adapter mirrors its documented defaults for display and forwards category weights only when the user chooses them. Subcategory weighting needs an expanded backend scoring contract.
 - **Report fields** such as overall grades, summaries, proximity, landlord questions, and snapshot-to-snapshot changes need backend values. The current trends endpoint supplies event-month counts. Historical changes stay unavailable until the server can supply a comparison of snapshots. The frontend distinguishes a missing change snapshot from a supplied snapshot with no changes.
-- **Assistant** has a typed service boundary and a report panel that passes stable building IDs. In API mode, the assistant calls `/api/ai/advice` for a live building. The backend grounds Gemini in the building report and labels deterministic fallback answers.
+- **Assistant** has a typed service boundary and a report panel that passes stable building IDs. In API mode it calls `POST /api/ai/advice` with only the canonical building ID and latest question (up to 2,000 characters). Questions are independent, without conversation memory. The server retrieves the report and handles Gemini retries and labeled fallback summaries. Mock/sample reports remain disabled. `GEMINI_API_KEY` stays in the backend environment; never expose it through a `VITE_` variable.
 - **Tooling** runs from this package’s directory. The root Next.js TypeScript and ESLint configurations exclude `frontend/` so each application checks its own source and generated files. Run frontend checks with `npm --prefix frontend run typecheck`, `npm --prefix frontend test`, and `npm --prefix frontend run build` from the repository root. See the [repository architecture](../docs/architecture.md) for application ownership and backend migration planning.
+
+
+## Report map, imagery, and assistant drawer
+
+Live reports use validated coordinates with the same [basemap service](#basemap-service) as Discover.
+Only visible tiles are requested; there is no offline download or prefetch feature.
+Map failures leave the issue list available. Missing coordinates produce a clear
+placeholder; fictional reports retain their explicitly labeled illustrated map.
+
+Street View opens Google Maps at the report coordinates without a key. Optionally set
+`VITE_GOOGLE_MAPS_EMBED_KEY` to a **browser-visible**, referrer-restricted key with only
+Maps Embed API enabled, then rebuild the frontend. The user can opt into loading the
+embedded panorama. Do not reuse a server key or `GEMINI_API_KEY`. The Next.js CSP
+allows Maps frames from `https://www.google.com`. Google may show a nearby panorama,
+not the exact facade; coverage and capture dates vary. Iframe provider errors cannot
+always be detected cross-origin, so the external Street View link remains available.
+See [Google's embed setup](https://developers.google.com/maps/documentation/embed/quickstart).
+
+The current report API supplies no authorized listing-photo URLs, property matching,
+or photo attribution/license metadata. No listing photos are fetched or invented.
+A future licensed listing integration must supply that information and verify the
+property/unit match before displaying any photos.
+
+The report assistant opens in a responsive right-side modal drawer with a scrollable
+conversation, keyboard focus containment, Escape/close controls, reduced-motion
+support, and focus restoration. Closing it retains messages, draft text, and any
+in-flight request for the current report; navigating away cancels the request.
+Questions remain independent server requests, with no model conversation memory.
+
+
+Assistant answers use a brief client-side progressive reveal (at most 1.4 seconds)
+after the existing JSON endpoint has completed its retries, validation, and fallback
+handling. This is not token streaming from Gemini. The complete Markdown is parsed
+before its rendered text is revealed, preserving headings, emphasis, lists, spacing,
+and the existing link/image restrictions. Reduced-motion users and background tabs
+receive the full response immediately. Auto-follow pauses when the reader scrolls
+up; “Jump to latest” resumes it. Loading uses the shared skeleton shimmer.
+
+
+## Unit-matched interior gallery
+
+The optional `interiorPhotos` array on the building-report API response is ready for
+a **server-side licensed listing adapter**. No listing source is currently connected.
+The UI does not scrape real estate portals or infer apartment images from Street View.
+For each image, the adapter must supply:
+
+- `buildingId` and full `address` matching the report identity exactly (case/whitespace ignored for addresses).
+- A specific `unit`, `kind: "interior"`, and both `authorized: true` and `verifiedMatch: true`, set only after server verification.
+- HTTPS `imageUrl` and `listingUrl`, a descriptive `caption`, `attribution`, and the applicable `license`/display permission.
+
+Invalid, unauthorized, unmatched, and demo photos are omitted without breaking the
+report. Visitors explicitly select a unit before its gallery appears; photos from
+other units are never mixed into that gallery. Failed images have a readable fallback.
+These flags are a contract with the trusted backend, not proof of licensing by themselves.
+
+To activate live photos, arrange a licensed MLS/RESO feed, broker feed, or a direct
+listing-owner agreement, including image-display rights and attribution/caching rules.
+Obtain credentials from that provider and keep them server-side. The provider adapter
+must verify street address, borough/ZIP, unit, listing ID, media category, and rights
+before enriching the public report. RESO defines the standard but does not provide
+listings or API credentials: https://www.reso.org/reso-web-api/.
+
+## Welcome showcase
+
+The homepage features a verified NYC property on a daily UTC schedule. It combines
+cached report ratings with building footprints and roof heights. Selected homepage
+sections move subtly into view while keeping text visible. Reduced motion disables
+automatic model rotation and scroll motion.
+
+Recent issues now use a bounded, keyboard-scrollable region instead of pagination;
+full issue descriptions are headings, with dates presented as secondary metadata.

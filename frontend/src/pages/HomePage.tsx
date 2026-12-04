@@ -45,23 +45,23 @@ export function HomePage() {
     <section className="container home-section home-reveal">
       <div className="section-heading"><h2>From address to a closer look</h2><p>See what’s been recorded, then bring better questions to your next viewing.</p></div>
       <div className="home-steps">
-        <article className="panel"><Search size={24} /><h3>Find a building</h3><p>Search for an NYC street address and open its building report.</p></article>
-        <article className="panel"><ClipboardList size={24} /><h3>Read the records</h3><p>Open a category to see the evidence, its source, and where coverage is limited.</p></article>
-        <article className="panel"><GitCompareArrows size={24} /><h3>Compare your shortlist</h3><p>Put up to three buildings side by side and adjust the weights for the issues you care about.</p></article>
+        <article className="panel"><Search size={24} /><h3>Find a building</h3><p>Enter an NYC address.</p></article>
+        <article className="panel"><ClipboardList size={24} /><h3>Read the records</h3><p>Check records and sources.</p></article>
+        <article className="panel"><GitCompareArrows size={24} /><h3>Compare your shortlist</h3><p>Compare up to three buildings.</p></article>
       </div>
     </section>
     <section className="container home-section home-method home-reveal">
       <div>
-        <h2>What goes into a report?</h2>
+        <h2>What we check</h2>
         <div className="method-list">{categories.map((category, index) => {
           const Icon = categoryIcons[category]
           return <div key={category}><Icon size={19} /><div><strong>{categoryLabels[category]}</strong><span>{exampleNotes[index]}</span></div></div>
         })}</div>
       </div>
       <div className="method-copy">
-        <ShieldCheck size={26} /><h3>Grades depend on the evidence</h3>
-        <p>Where comparable evidence is available, grades summarize recorded issues for each category. Source coverage and observation periods help you interpret the result.</p>
-        <p>Public records can lag, miss unreported issues, or describe a whole tax lot. Review the underlying records and ask about anything that affects your decision.</p>
+        <ShieldCheck size={26} /><h3>About the grades</h3>
+        <p>Grades compare recorded issues when enough data is available.</p>
+        <p>Records may be late, incomplete, or cover a whole tax lot. Check sources and ask management about unresolved issues.</p>
         <Link to="/how-it-works" className="text-link">How grades work <ArrowRight size={16} /></Link>
       </div>
     </section>

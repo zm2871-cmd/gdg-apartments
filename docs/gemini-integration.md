@@ -36,6 +36,14 @@ A successful build and mocked tests do not establish that a deployment's Gemini 
 
 ## Response style
 
-Gemini is instructed to answer the actual question in its first one or two sentences, then provide only relevant evidence in plain language. Most answers target 150–250 words, with shorter answers for simple questions and room for complex ones. Ordinary answers avoid headings, IDs, repetitive disclaimers and record inventories. Technical identifiers remain available when specifically requested. Dates and plain-language sources help renters verify claims in the report. Accuracy, evidence scope and relevant coverage caveats take precedence over brevity. These are model instructions, not a hard word cutoff; no generated response is truncated.
+Gemini is instructed to answer the actual question in its first one or two sentences, then provide only relevant evidence in plain language. Most answers target 60–100 words, with shorter answers for simple questions and room for complex ones. Ordinary answers avoid headings, IDs, repetitive disclaimers and record inventories. Technical identifiers remain available when specifically requested. Dates and plain-language sources help renters verify claims in the report. Accuracy, evidence scope and relevant coverage caveats take precedence over brevity. These are model instructions, not a hard word cutoff; no generated response is truncated.
 
 The non-AI fallback is also shorter: it omits zero-count categories and the technical source-status inventory, explains coverage limits once, and directs the renter to the existing report for details.
+
+### At a glance summaries
+
+`POST /api/ai/summary` accepts only `{ "buildingId": "nyc-…" }`. It loads the canonical server report, rejects samples, and uses the same server-only `GEMINI_API_KEY`, model, bounded report context, and request guard as the assistant. The assistant endpoint and its conversation UI are unchanged. Summary output is plain text, rendered as text rather than HTML.
+
+Summaries use a bounded, in-process cache (500 entries): successful results last 24 hours, deterministic fallbacks one minute. A hash of identity, records, and coverage invalidates changed data; check timestamps alone do not. Concurrent requests for identical data share one model call. Cache entries disappear on restart and are not shared across server instances. No database migration or extra credentials are required. Persistent cross-instance caching would need a dedicated database table or shared cache.
+
+The prompt requires supported strengths/concerns, exact scoped counts, and coverage caveats; it prohibits invented conditions or repairs. Summaries remain AI-generated and require verification. Missing credentials, empty reports, invalid model responses, and provider failures produce a labeled records-only fallback. Transport errors show a retry action; samples retain their existing sample summary without AI calls.

@@ -42,7 +42,7 @@ export function RatingEditor() {
           {label}
         </label>)}
       </fieldset>
-      {!options.supportsAdvanced && <p className="muted">Advanced weighting requires subcategory scores from the API.</p>}
+      {!options.supportsAdvanced && <p className="muted">Advanced weights need more detailed scores.</p>}
       {draft.mode === 'default' ? <dl className="default-weights">
         {options.defaults ? categories.map(category => <div key={category}><dt>{categoryLabels[category]}</dt><dd>{options.defaults?.[category]} / 5</dd></div>)
           : <div><dt>Provider defaults</dt><dd>Managed by the scoring provider</dd></div>}

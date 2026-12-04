@@ -3,9 +3,9 @@
 
 export function WaterTowerIcon({ size = 18 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
     <path d="M6 7.5 12 3l6 4.5" />
-    <rect x="6" y="7.5" width="12" height="8" rx="1.2" />
+    <rect x="6" y="7.5" width="12" height="8" rx=".35" />
     <path d="M8 15.5 6.5 21M16 15.5l1.5 5.5M12 15.5V21M7.3 18.5h9.4" />
   </svg>
 }

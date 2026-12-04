@@ -40,7 +40,7 @@ export default function SavedPage() {
     </EmptyState> : savedLoading ? <Skeleton variant="rows" label="Loading saved properties" /> :
       savedError ? <ErrorPanel message={savedError} retry={retrySaved} /> :
       !count ? <EmptyState title="No saved properties yet" action={<Link className="button primary" to="/search">Search buildings</Link>}>
-        Save a building from its report to find it here.
+        Save a building to see it here.
       </EmptyState> : state.status === 'loading' ? <Skeleton variant="rows" label="Loading saved reports" count={Math.min(3, count)} /> :
       state.status === 'error' ? <ErrorPanel message={state.error.message} retry={retry} /> :
       <ul className="saved-list">{state.data.map((item, index) => item.status === 'fulfilled' ?
@@ -69,7 +69,7 @@ function UnavailableBuilding({ id, retry, remove }: { id: string; retry: () => v
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   return <li className="panel saved-card">
-    <div><h2>Saved report unavailable</h2><p className="muted">This building report could not be loaded.</p>
+    <div><h2>Saved report unavailable</h2><p className="muted">Could not load this report.</p>
       {error && <p role="alert" className="inline-error">{error}</p>}</div>
     <div className="action-row"><button className="button secondary" onClick={retry}>Try again</button>
       <button type="button" className="button destructive" disabled={loading} aria-busy={loading} onClick={async () => {

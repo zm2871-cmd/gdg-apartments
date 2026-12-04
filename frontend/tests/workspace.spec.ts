@@ -17,8 +17,8 @@ test('searches, opens a report, expands grade evidence, and filters the map', as
   await expect(page.getByRole('button', { name: 'Noise complaint nearby', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Nearby pest record', exact: true }).click()
   await expect(page.getByText('Sample pest complaint on the adjacent block.')).toBeVisible()
-  await page.getByRole('button', { name: 'Show more issues' }).click()
-  await expect(page.getByText('Showing 5 of 5')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show more issues' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Recent issue records' }).locator('li')).toHaveCount(5)
 })
 
 test('persists a saved building, compares it, replaces a selection, and removes it', async ({ page }) => {
@@ -42,7 +42,7 @@ test('persists a saved building, compares it, replaces a selection, and removes 
   await page.getByRole('option', { name: /76 Demo Place/ }).click()
   await expect(page.getByRole('heading', { name: '76 Demo Place' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove 76 Demo Place' }).click()
-  await expect(page.getByText('Add one more building to see a weighted comparison.')).toBeVisible()
+  await expect(page.getByText('Add another building to compare.')).toBeVisible()
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Saved' }).click()
   await page.getByRole('button', { name: 'Remove saved' }).click()
   await expect(page.getByRole('heading', { name: 'No saved properties yet' })).toBeVisible()
@@ -73,7 +73,7 @@ test('saves, restores, and resets rating preferences', async ({ page }) => {
 test('shows missing information and handles mobile navigation without horizontal scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/building/demo-place')
-  await expect(page.getByText('A summary is unavailable for this report.')).toBeVisible()
+  await expect(page.getByText('Not enough data for a summary.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Grade unavailable Rats & pests/ })).toBeVisible()
   const grades = await page.getByRole('heading', { name: 'Building grades' }).boundingBox()
   const map = await page.getByRole('heading', { name: 'What’s nearby?' }).boundingBox()

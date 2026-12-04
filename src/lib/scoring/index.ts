@@ -74,7 +74,7 @@ export function score(records: Evidence[], eligible = false, baseline?: number[]
       grade: percentile === null ? null : ['A', 'B', 'C', 'D', 'F'][Math.min(4, Math.floor(percentile / 20))],
       explanation: ready
         ? 'Synthetic calibrated cohort; illustrative only.'
-        : 'Not yet graded: insufficient comparable baseline. Missing records do not establish low risk.',
+        : 'Not enough data to grade. Missing records do not mean low risk.',
     };
   });
 }

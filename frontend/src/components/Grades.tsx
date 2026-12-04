@@ -12,7 +12,7 @@ export function SourceLabel({ source }: { source: Source }) {
 export function GradeRows({ grades, issues }: { grades: Grade[]; issues: Issue[] }) {
   const [selected, setSelected] = useState<GradeCategory | null>(null)
   const id = useId()
-  if (!grades.length) return <p className="muted">No category evaluations are available.</p>
+  if (!grades.length) return <p className="muted">No grades available.</p>
   return <div className="grade-list">
     {grades.map(grade => {
       const Icon = categoryIcons[grade.category]
@@ -58,7 +58,7 @@ function GradeDetails({ grade, issues }: { grade: Grade; issues: Issue[] }) {
     {issues.length ? <ul className="record-list">{issues.map(issue => <li key={issue.id}>
       <strong>{issue.title}</strong><span>{issue.description}</span>
       <small><time dateTime={issue.date}>{formatDate(issue.date)}</time> · <SourceLabel source={issue.source} /></small>
-    </li>)}</ul> : <p className="muted">No supporting records were supplied for this category.</p>}
+    </li>)}</ul> : <p className="muted">No supporting records available.</p>}
     {grade.limitations && <p className="detail-note">{grade.limitations}</p>}
   </div>
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Bug, CircleHelp, House, MapPin, Volume2 } from 'lucide-react'
 import { categories, categoryLabels, formatDate, type Building, type Coordinates, type GradeCategory, type NearbyMarker } from '../domain'
 import { SourceLabel } from './Grades'
+import { validCoordinates } from '../services/location'
 import { Skeleton } from './ui'
 
 const GeographicMap = lazy(() => import('./GeographicMap'))
@@ -45,14 +46,14 @@ export default function NeighborhoodMap({ building, markers }: { building: Build
           </button>
         })}
       </div>
-      : building.position
+      : validCoordinates(building.position)
         ? <Suspense fallback={<Skeleton variant="map" count={1} label="Loading neighborhood map" />}>
           <GeographicMap position={building.position} markers={geographic} selected={selected} onSelect={select} />
         </Suspense>
-        : <div className="map-placeholder"><MapPin size={20} /> Street map unavailable.</div>}
+        : <div className="map-placeholder"><MapPin size={20} /> Map unavailable: missing location.</div>}
     <div className="neighborhood-body">
       <h2 id="nearby-title">What’s nearby?</h2>
-      <p className="muted">{building.sample ? 'Explore sample issues around the building.' : 'Explore nearby issues with location data.'}</p>
+      <p className="muted">{building.sample ? 'Sample nearby issues.' : 'Mapped nearby issues.'}</p>
       <div className="filter-row" role="group" aria-label="Filter nearby issues">
         {(['all', ...starterFilters, ...filters] as const).map(value => <button key={value} type="button" className="filter"
           aria-pressed={filter === value} onClick={() => { setFilter(value); setSelected(undefined); setBuildingSelected(false) }}>
@@ -63,7 +64,7 @@ export default function NeighborhoodMap({ building, markers }: { building: Build
         {buildingSelected && <div className="marker-detail"><strong>{building.address}</strong><p>Selected sample building</p></div>}
         {active && <div className="marker-detail"><strong>{active.title}</strong><p>{active.description}</p>
           <small><time dateTime={active.date}>{formatDate(active.date)}</time> · <SourceLabel source={active.source} /></small></div>}
-        {!filtered.length && <p className="nearby-empty muted">No mapped issues were supplied for this selection.</p>}
+        {!filtered.length && <p className="nearby-empty muted">No mapped issues for this filter.</p>}
       </div>
       {filtered.length > 0 && <details className="marker-list"><summary>Browse {filtered.length} mapped {filtered.length === 1 ? 'issue' : 'issues'}</summary>
         <ul>{filtered.map(marker => <li key={marker.id}><button aria-pressed={selected === marker.id}

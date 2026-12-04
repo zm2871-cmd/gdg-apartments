@@ -29,7 +29,7 @@
 .compare-callout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 24px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: clamp(20px, 3.5vw, 37px); }
 .compare-callout p { margin-top: 8px; color: var(--muted); }
 .compare-callout .button { margin-top: 14px; }
-.sample-comparison { width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid #c9e2d8; border-radius: 9px; background: #fff; font-size: .79rem; }
+.sample-comparison { width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid #d9d5d2; border-radius: 9px; background: #fff; font-size: .79rem; }
 .sample-comparison caption { text-align: left; font-size: .76rem; color: var(--muted); font-weight: 680; margin-bottom: 6px; }
 .sample-comparison th, .sample-comparison td { padding: 7px 9px; text-align: left; overflow-wrap: anywhere; }
 .sample-comparison tbody :is(th, td) { border-top: 1px solid var(--border); }
@@ -40,7 +40,7 @@
 .results-heading { margin-bottom: 10px; }
 .result-list, .saved-list { list-style: none; padding: 0; display: grid; gap: 9px; }
 .result { display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; color: var(--text); text-decoration: none; padding: 15px; min-height: 73px; }
-.result:hover { color: var(--green); border-color: #8ec5af; }
+.result:hover { color: var(--green); border-color: #b1a8a2; }
 .result > svg, .result-arrow { color: var(--green); }
 .result strong, .result small { display: block; }
 .result small { color: var(--muted); margin-top: 4px; }
@@ -76,7 +76,7 @@
 .compare-picker { margin-bottom: 16px; }
 .compare-picker .address-search { margin-top: 11px; max-width: 630px; }
 .compare-picker p.muted { margin-top: 7px; font-size: .79rem; }
-.compare-notice { border: 1px solid #d1eae0; border-radius: 8px; background: #e8f7f1; padding: 9px 12px; margin-bottom: 14px; font-size: .82rem; color: #2d604c; }
+.compare-notice { border: 1px solid #e1ddda; border-radius: 8px; background: #f2efed; padding: 9px 12px; margin-bottom: 14px; font-size: .82rem; color: #4e453f; }
 .compare-notice p + p { margin-top: 3px; }
 .compare-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 12px; }
 .compare-building { padding: 0; display: grid; grid-template-rows: subgrid; grid-row: span calc(var(--value-rows) + 2); row-gap: 0; }
@@ -85,7 +85,7 @@
 .compare-building-header > p { font-size: .79rem; margin-bottom: 6px; }
 .comparison-values { display: grid; grid-template-rows: subgrid; grid-row: span var(--value-rows); }
 .comparison-values > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 7px; min-height: 42px; border-top: 1px solid var(--border); padding: 7px 14px; font-size: .82rem; }
-.comparison-values > div:nth-child(even) { background: #f7fcfa; }
+.comparison-values > div:nth-child(even) { background: #faf9f9; }
 .comparison-values dt { color: var(--muted); font-size: .78rem; }
 .comparison-values dd { text-align: right; max-width: 18ch; overflow-wrap: anywhere; }
 .grade-legend .grade-badge { min-width: 24px; min-height: 24px; border-radius: 5px; font-size: .85rem; margin-right: 4px; vertical-align: middle; }
@@ -105,7 +105,7 @@
 .account-panel .inline-error { color: #8a3828; }
 .account-panel > .button { justify-self: start; }
 .account-panel label { font-weight: 680; font-size: .84rem; }
-.account-panel input[type="email"] { width: min(100%, 390px); padding: 8px 10px; min-height: 44px; background: #fff; border: 1px solid #b1d6c7; border-radius: 8px; }
+.account-panel input[type="email"] { width: min(100%, 390px); padding: 8px 10px; min-height: 44px; background: #fff; border: 1px solid #c9c3be; border-radius: 8px; }
 .account-priorities { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 8px; }
 .account-priorities h2 { margin-bottom: 7px; }
 .account-priorities > p { font-size: .87rem; max-width: 60ch; }

@@ -11,6 +11,7 @@ export interface ScoringService {
 }
 export interface HousingDataProvider extends ScoringService {
   readonly mode: 'mock' | 'api'
+  getBuildingSummary?(id: string, signal?: AbortSignal): Promise<{summary: string; fallback: boolean; checkedAt: string}>
   searchBuildings(query: string, signal?: AbortSignal): Promise<Building[]>
   resolveBuilding(building: Building, signal?: AbortSignal): Promise<Building>
   getBuildingReport(id: string, signal?: AbortSignal): Promise<BuildingReport>

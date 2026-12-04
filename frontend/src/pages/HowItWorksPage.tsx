@@ -16,7 +16,7 @@ export default function HowItWorksPage() {
   const { housing } = useWorkspace()
   return <div className="container page narrow-page info-page">
     <div className="page-heading"><p className="eyebrow"><ClipboardList size={15} /> Sources and methodology</p><h1>How it works</h1>
-      <p>Use a building report to see what’s been recorded and where you may need to ask for more information.</p></div>
+      <p>Review records and data gaps.</p></div>
     <section className="panel">
       <h2>What we look at</h2>
       <ul className="info-categories">{categories.map((category, index) => {
@@ -25,18 +25,18 @@ export default function HowItWorksPage() {
       })}</ul>
     </section>
     <section className="panel"><h2>How to read the grades</h2>
-      <p>The scoring provider supplies category grades when it has enough comparable evidence. A higher grade indicates fewer recorded problems relative to comparable buildings. An unavailable grade means the provider could not make that evaluation.</p>
-      <p>Comparison weights let you emphasize the categories that matter to you. A weighted comparison uses categories with comparable scores across the selected buildings.</p>
-      {housing.mode === 'mock' && <p>Demonstration grades and weighted scores use fictional records.</p>}
+      <p>Higher grades mean fewer recorded issues among comparable buildings. Grades are unavailable when data is insufficient.</p>
+      <p>Set priorities to weight comparable categories.</p>
+      {housing.mode === 'mock' && <p>Sample grades use fictional records.</p>}
     </section>
-    <section className="panel"><h2>Where public records have gaps</h2>
+    <section className="panel"><h2>Data limits</h2>
       <ul className="info-limits"><li>Records can be delayed, incomplete, or matched to an entire tax lot.</li>
-        <li>Complaint volume reflects reporting activity. Complaints may be unverified.</li>
-        <li>Check source coverage and observation periods before comparing grades.</li>
-        <li>Bring unresolved questions to your landlord or building manager.</li></ul>
+        <li>Complaints may be unverified; counts reflect reporting activity.</li>
+        <li>Check sources and dates before comparing.</li>
+        <li>Ask management about unresolved issues.</li></ul>
     </section>
     <Link className="button primary" to={housing.mode === 'mock' ? '/building/example-street' : '/search'}>
-      {housing.mode === 'mock' ? 'Explore the sample report' : 'Find a building'} <ArrowRight size={17} />
+      {housing.mode === 'mock' ? 'View sample report' : 'Find a building'} <ArrowRight size={17} />
     </Link>
   </div>
 }

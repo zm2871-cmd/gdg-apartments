@@ -130,9 +130,9 @@ export default function ComparePage() {
       state.status === 'error' ? <><ErrorPanel message={state.error.message} retry={retry} /><div className="action-row">
         <button className="button secondary" onClick={() => update([])}>Clear selection</button>
       </div></> : <>
-        {reports.length === 1 && <p className="compare-notice">Add one more building to see a weighted comparison.</p>}
+        {reports.length === 1 && <p className="compare-notice">Add another building to compare.</p>}
         {comparison?.method === 'relative_shortlist' && comparison.details && <section className="panel compare-summary" aria-labelledby="compare-summary-title">
-          <h2 id="compare-summary-title">Your shortlist, based on recorded issues</h2>
+          <h2 id="compare-summary-title">Your ranking</h2>
           <p>{comparison.details.reason}</p>
           {comparison.details.priorities && comparison.details.priorities.totalWeight > 0 && <p><strong>Your priorities used:</strong>{' '}
             {Math.round(comparison.details.priorities.share * 100)}% of your priority weight could be compared
@@ -149,11 +149,11 @@ export default function ComparePage() {
           <p className="grade-legend"><strong>Shortlist grades</strong> compare these buildings with each other only, in five even bands:{' '}
             {(['A', 'B', 'C', 'D', 'F'] as const).map(letter => <GradeBadge key={letter} letter={letter} />)}{' '}
             A is the best of your shortlist and F the worst. An F is not a citywide grade.</p>
-          <p className="muted">This compares available public records within your shortlist. Fewer recorded issues do not prove a building is safer or problem-free.</p>
-          <details><summary>How the ranking was calculated and what records support it</summary>
+          <p className="muted">Rankings compare available records. Fewer records do not mean fewer problems or a safer building.</p>
+          <details><summary>Ranking details</summary>
             {comparison.details.categories.map(detail => <section key={detail.category}>
               <h3>{categoryLabels[detail.category]}{detail.comparable && detail.close && <span className="muted"> · about the same</span>}</h3>
-              {!detail.comparable ? <p>{detail.reason ?? 'There is not enough comparable evidence for this category.'}</p> : <>
+              {!detail.comparable ? <p>{detail.reason ?? 'Not enough comparable data.'}</p> : <>
                 {detail.reason && <p>{detail.reason}</p>}
                 <p>{detail.measure === 'per_100_units' ? 'Recorded issue burden per 100 units' : 'Recorded nearby noise within 200 meters'} · {detail.sources.join(', ')}</p>
                 {detail.values.map(value => {
@@ -162,7 +162,7 @@ export default function ComparePage() {
                   return <div key={value.id}><strong>{report?.building.address ?? value.id}: {value.burden?.toFixed(1) ?? 'Unavailable'}</strong>
                     {issues.length ? <ul>{issues.slice(0, 3).map(issue => <li key={issue.id}>{issue.description} · <time dateTime={issue.date}>{formatDate(issue.date)}</time> · {issue.source.url
                       ? <a href={issue.source.url} target="_blank" rel="noreferrer">{issue.source.label}</a> : issue.source.label}</li>)}</ul>
-                      : <p className="muted">No qualifying records were returned. This does not confirm the absence of issues.</p>}
+                      : <p className="muted">No matching records. Issues may still exist.</p>}
                     {issues.length > 3 && <p className="muted">Showing three of {issues.length} supporting records. <Link to={'/building/' + encodeURIComponent(value.id)}>View the full report</Link>.</p>}</div>
                 })}
               </>}
