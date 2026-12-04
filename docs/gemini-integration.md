@@ -8,7 +8,7 @@ The building page `/building/[id]` renders `ReportView`, which adds `BuildingAdv
 
 The Gemini context includes identity, record counts, source coverage, and up to 100 most recent evidence records. It explicitly reports omitted records. Counts are not all complaint counts: each evidence record retains its kind and geographic scope. No rent or neighborhood is inferred. Synthetic demo reports are rejected.
 
-The prototype's Hearthstone Hub instructions, model (`gemini-3.5-flash-lite`), two attempts, and 429/503 retry behavior are reused. Each provider request has a 20-second timeout. Missing credentials, empty output, or exhausted/failed attempts produce a labeled deterministic summary from the report. This summary does not purport to answer the user's question. Existing `/api/advisor` comparison behavior and its billing lock remain unchanged.
+The prototype's Hearthstone Hub instructions, model (`gemini-3.5-flash-lite`), two attempts, and 429/503 retry behavior are reused. Each provider request has a 20-second timeout. Missing credentials, empty output, or exhausted/failed attempts produce a labeled deterministic summary from the report. This summary does not purport to answer the user's question. The unused legacy `/api/advisor` comparison endpoint has been removed. The comparison page continues to use deterministic ranking; the planned Shortlist Advisor is separate from these report features.
 
 `GEMINI_API_KEY` is read only in a `server-only` module. No provider errors or credentials are returned to the client. The route reuses existing origin protection, rate limiting and no-store responses. It is public like the building report; account and saved-building authorization are unchanged.
 

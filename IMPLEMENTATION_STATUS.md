@@ -1,11 +1,11 @@
-> **Current override: AI is hard-disabled at the owner’s request.** OpenAI call code and SDK have been removed. API keys, environment flags and request consent cannot enable AI. The advisor is deterministic only; older descriptions of optional AI below describe the previous implementation, not current behavior. Re-enabling requires an explicitly authorized code change. Hosting/database/map charges are separate from AI and are not controlled by this lock.
+# Implementation status
 
-# Implementation status — 2026-10-29
+AI status updated December 4, 2026; the older non-AI implementation notes and quality-gate results below are historical. See [Gemini integration](docs/gemini-integration.md) for the current Report Assistant and At a Glance behavior.
 
 ## Implemented and exercised
 
 - **Live:** GeoSearch autocomplete/resolution, official HPD registration reconciliation, PLUTO tax-lot enrichment, HPD violations/bedbug, DOHMH rodent, and NYC 311 adapters. Six dataset metadata and row smoke checks passed. A real-address adapter lookup returned real records with a visible truncation state.
-- **Application:** responsive editorial homepage, report pages, source ledger/filter/pagination, 3/12/36-month event chart, checklist printing, share links, comparison removal/reordering/weights, deterministic advisor, informational/legal pages, loading/error/not-found and SEO metadata.
+- **Application:** responsive editorial homepage, report pages, source ledger/filter/pagination, 3/12/36-month event chart, checklist printing, share links, comparison removal/reordering/weights, informational/legal pages, loading/error/not-found and SEO metadata.
 - **Demo:** three fictional buildings, synthetic calibrated grades, synthetic lease examples. Labels are explicit; real requests never silently switch modes.
 - **Safety:** allowlisted upstream URLs, numeric identifiers, Zod inputs, safe rendering, conservative missing-data behavior, source scopes, per-process rate limits, security headers and owner checks.
 - **Tests:** 51 unit tests and 9 Chromium end-to-end tests passed before final hardening. Screenshot inspection at 1440 and 375px; browser layout tests also cover 768px. Final rerun results are recorded below.
@@ -14,7 +14,7 @@
 
 - Supabase SQL migrations with PostGIS, normalized columns, RLS, private bucket, atomic AI quota and saved research. Email-link authentication, session refresh, account preferences/deletion.
 - Private PDF upload, genuine PDF.js extraction, anchored deterministic findings, retry, delete and scheduled 30-day cleanup. Real synthetic PDF parsing is unit-tested; hosted ownership/storage lifecycle has not been exercised.
-- OpenAI Responses structured advisor with citation validation, explicit consent, quota reservation and deterministic fallback. No paid model call was made.
+- Gemini Report Assistant and At a Glance summaries with server-only credentials and labeled deterministic fallbacks. Summary generation uses structured output and a bounded process-local cache. The unused legacy comparison advisor has been removed; the Shortlist Advisor is planned separately.
 - Dynamic MapLibre map with provider attribution and record markers. Map-free fallback is tested; no licensed provider style was supplied.
 - Vercel config and CI supplied. No Vercel project or deployment was created.
 
@@ -26,7 +26,7 @@
 4. Improve alias/corner-address/ZIP reconciliation. Current exact BBL-to-single-HPD matching preserves ambiguity but does not resolve all aliases or multi-building lots. Without Supabase, live reports are process-local and cannot be relied on across restarts/serverless instances.
 5. Harden PDF hosting: private direct-to-storage upload for Vercel’s smaller request-body limit, isolated parser worker, distributed upload quotas, mixed scanned-page detection, storage orphan reconciliation and authenticated lifecycle browser tests. Only deterministic topic screening exists; optional lease-AI classification, OCR and legal conflict classification are not implemented.
 6. Qualified counsel review of rules and policy drafts. Findings identify topics, not legal violations; benign topic mentions intentionally trigger review. No unit rent-stabilization determination is made.
-7. Configure/test a real map style and OpenAI model. Add advisor snapshot cache, global concurrency/spend controls and semantic claim evaluation. Source-ID validation alone cannot prove the truth of every AI sentence.
+7. Complete Shortlist Advisor implementation and review. Existing Gemini report features do not provide global concurrency/spend controls or semantic claim verification; process-local summary caching does not persist across instances.
 8. Add distributed public request limits / firewall policy, restrictive nonce-based CSP, monitoring (Sentry env is currently unused), accessibility audit and measured Lighthouse/Core Web Vitals. Current CSP retains inline/eval compatibility; no score is claimed.
 9. Requested shadcn/Radix/Motion component integration is not used in the current plain semantic UI. Full snapshot-delta trends, source freshness history, per-unit normalization and broad P1 integration coverage remain incomplete.
 

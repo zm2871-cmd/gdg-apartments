@@ -1,5 +1,3 @@
-> **Current override: AI is hard-disabled at the owner’s request.** OpenAI call code and SDK have been removed. API keys, environment flags and request consent cannot enable AI. The advisor is deterministic only; older descriptions of optional AI below describe the previous implementation, not current behavior. Re-enabling requires an explicitly authorized code change. Hosting/database/map charges are separate from AI and are not controlled by this lock.
-
 # Architecture
 
 Next.js server components render public pages; small client components handle search, chart controls, comparison weights, accounts and private document actions. Route handlers validate with Zod and return JSON errors. Official adapters fetch from an explicit HTTPS host allowlist, timeout after 9 seconds per attempt, retry transient errors, and bound queries to 600 records per source. Calls are sequential per report to avoid flooding the provider. Concurrent users still require deployment-level traffic controls.
@@ -12,6 +10,6 @@ The process cache is bounded; failed sources may use previously cached source-sp
 
 Scheduled ingestion refreshes one oldest known building per invocation, upserts source/external IDs, creates score snapshots, and records run metadata. This is targeted rolling re-querying, not a complete citywide ingestion service or a resumable full backfill. Query caps are visible. Record grouping tables exist but grouping is currently computed in scoring, not persisted. A record’s single building FK is insufficient for multiple buildings sharing tax-lot/nearby evidence; future many-to-many links are needed before citywide aggregation.
 
-AI only describes public evidence. JSON output is validated, unknown/cross-building citations are rejected, and rankings remain deterministic. Authenticated consent plus an atomic daily quota is required for paid calls. Requests are bounded to 40 records/building, 1600 output tokens, no automatic retries, and 20 seconds. Cache-by-snapshot and global concurrency/cost budgets are not implemented.
+Gemini powers the single-building Report Assistant and At a Glance summary through server-only routes using public report evidence and labeled deterministic fallbacks; see [Gemini integration](gemini-integration.md). That guide documents the current model, timeouts, assistant retries, structured summary validation, and bounded in-process summary cache; shortlist ranking remains deterministic.
 
 Private PDF extraction runs in Node using pdfjs-dist. The application stores the PDF and exact finding excerpts, not full extracted-page text. Background queues, sandboxed extraction workers, persistent upload quotas, malware scanning and direct storage initiation remain production-hardening work.

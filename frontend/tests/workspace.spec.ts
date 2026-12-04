@@ -73,7 +73,7 @@ test('saves, restores, and resets rating preferences', async ({ page }) => {
 test('shows missing information and handles mobile navigation without horizontal scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/building/demo-place')
-  await expect(page.getByText('No summary available.')).toBeVisible()
+  await expect(page.getByText('Not enough data for a summary.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Grade unavailable Rats & pests/ })).toBeVisible()
   const grades = await page.getByRole('heading', { name: 'Building grades' }).boundingBox()
   const map = await page.getByRole('heading', { name: 'What’s nearby?' }).boundingBox()
