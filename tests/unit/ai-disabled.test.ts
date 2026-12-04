@@ -2,7 +2,10 @@ import {afterEach,it,expect,vi} from 'vitest';
 import {advice} from '../../src/lib/ai';
 import {demoReport} from '../../src/lib/demo';
 import {defaultWeights} from '../../src/lib/domain';
-vi.mock('../../src/lib/reports',()=>({getReport:async(id:string)=>demoReport(id)}));
+vi.mock('../../src/lib/reports', async importOriginal => ({
+ ...await importOriginal<typeof import('../../src/lib/reports')>(),
+ getProtectedReports:async(_req: Request, ids:string[])=>ids.map(demoReport),
+}));
 import {POST} from '../../src/app/api/advisor/route';
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 it('cannot call AI even with credentials and enabled environment flags',async()=>{

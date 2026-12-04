@@ -1,2 +1,22 @@
-import {compareSchema,type Report} from '@/lib/domain';import {getReport} from '@/lib/reports';import {advice} from '@/lib/ai';import {guard,json,failure} from '@/lib/security';
-export async function POST(req:Request){try{guard(req);const input=compareSchema.parse(await req.json());/* Legacy consent/AI fields cannot activate model calls. */const reports=await Promise.all(input.ids.map(id=>getReport(id)));if(reports.some(r=>!r))throw new Error('NOT_FOUND');if(new Set(reports.map(r=>r!.demo)).size>1)return json({error:{message:'Choose either live or synthetic reports.'}},400);return json(await advice(reports as Report[],input.weights));}catch(e){return failure(e);}}
+import { compareSchema, type Report } from '@/lib/domain';
+import { getProtectedReports, reportIdSchema } from '@/lib/reports';
+import { advice } from '@/lib/ai';
+import { protect } from '@/lib/rate-limit';
+import { failure, guard, json, readJson, ServiceError } from '@/lib/security';
+
+export async function POST(req: Request) {
+  try {
+    guard(req);
+    // The legacy AI flags are ignored. The advisor is rule-based.
+    const input = compareSchema.parse(await readJson(req));
+    const ids = input.ids.map(id => reportIdSchema.parse(id));
+    const sample = ids.map(id => id.startsWith('demo-'));
+    if (new Set(sample).size > 1) throw new ServiceError('INVALID_REQUEST', 400, 'Choose reports from the same data type.');
+    await protect(req, 'advisor', { fixture: sample.every(Boolean) });
+    const reports = await getProtectedReports(req, ids);
+    if (reports.some(report => !report)) throw new Error('NOT_FOUND');
+    return json(await advice(reports as Report[], input.weights));
+  } catch (error) {
+    return failure(error);
+  }
+}

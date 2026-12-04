@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-test('keeps the hero simple and preserves the bottom comparison table', async ({ page }) => {
+test('keeps the search and verified showcase visible with a comparison table', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-04T00:00:00Z'))
   await page.goto('/')
-  await expect(page.locator('.tower')).toHaveCount(0)
-  await expect(page.getByText('NYC apartment research · all five boroughs')).toHaveCount(0)
-  await expect(page.locator('.report-preview-card')).toHaveCount(0)
-  await expect(page.getByRole('table', { name: 'Sample comparison' })).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: '4610 Center Boulevard' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Featured discovery scores' })).toHaveCount(1)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const section = page.locator('.home-section').first()
   await section.scrollIntoViewIfNeeded()
@@ -45,22 +45,16 @@ test('requires a unit selection and keeps gallery photos separated by unit', asy
 })
 
 
-test('home sections reveal on entry and replay after scrolling away and back', async ({ page }) => {
+test('homepage scroll motion keeps content visible and respects reduced motion', async ({ page }) => {
   await page.goto('/')
-  const section = page.locator('.home-section').last()
-  await expect(section).toHaveClass(/scroll-reveal/)
-  await expect(section).toHaveCSS('opacity', '0')
-  await section.scrollIntoViewIfNeeded()
-  await expect(section).toHaveClass(/is-revealed/)
+  const sections = page.locator('.home-reveal')
+  await expect(sections).toHaveCount(2)
+  const section = sections.last()
   await expect(section).toHaveCSS('opacity', '1')
-  await page.evaluate(() => window.scrollTo(0, 0))
-  await expect(section).not.toHaveClass(/is-revealed/)
-  await expect(section).toHaveCSS('opacity', '0')
   await section.scrollIntoViewIfNeeded()
   await expect(section).toHaveCSS('opacity', '1')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(() => window.scrollTo(0, 0))
-  await expect(section).toHaveCSS('opacity', '1')
+  await expect(section).toHaveCSS('animation-name', 'none')
 })
 
 

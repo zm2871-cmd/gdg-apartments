@@ -1,69 +1,56 @@
-import { useEffect, useRef } from 'react'
-import { ArrowRight, ClipboardList, GitCompareArrows, Search, ShieldCheck } from 'lucide-react'
+import { ArrowRight, ClipboardList, GitCompareArrows, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useWorkspace } from '../app/workspace'
 import { AddressSearch } from '../components/AddressSearch'
+import { useDiscoveryPreferences } from '../app/discoveryPreferences'
+import { FeaturedPropertyShowcase } from '../components/FeaturedPropertyShowcase'
 import { StreetScene } from '../components/StreetScene'
-import { GradeBadge } from '../components/ui'
 import { categoryIcons } from '../components/Grades'
 import { categories, categoryLabels } from '../domain'
-import { samplePreviews } from '../services/mock'
+import { DISCOVERY_LABELS, rateDiscovery } from '../../../shared/discovery'
+import featured from '../../../shared/featured-properties.json'
+import type { FeaturedProperty } from '../../../shared/featured-types'
+import '../styles/showcase.css'
 
+const properties = featured as unknown as readonly FeaturedProperty[]
+const featuredComparison = properties.slice(0, 2)
 const exampleNotes = ['Housing code violations', 'Reported outages', 'Inspection concerns', 'Filing history', 'Complaints on the block']
 
 export function HomePage() {
-  const home = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let observer: IntersectionObserver | undefined
-    const elements = home.current?.querySelectorAll<HTMLElement>('.home-section, .hero-copy, .hero-preview')
-    function configure() {
-      observer?.disconnect()
-      elements?.forEach(element => element.classList.remove('scroll-reveal', 'is-revealed'))
-      if (motion.matches || !('IntersectionObserver' in window)) return
-      observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-          const element = entry.target as HTMLElement
-          if (entry.isIntersecting && entry.intersectionRatio >= .12) element.classList.add('is-revealed')
-          else if (!entry.isIntersecting) element.classList.remove('is-revealed')
-        })
-      }, { threshold: [0, .12], rootMargin: '-4% 0px -8% 0px' })
-      elements?.forEach(element => { element.classList.add('scroll-reveal'); observer?.observe(element) })
-    }
-    configure()
-    motion.addEventListener('change', configure)
-    return () => { observer?.disconnect(); motion.removeEventListener('change', configure) }
-  }, [])
   const { housing } = useWorkspace()
+  const { preferences } = useDiscoveryPreferences()
   const navigate = useNavigate()
   const mock = housing.mode === 'mock'
-  return <div ref={home}>
+  const discoveryComparison = featuredComparison.map(property => ({ property, rating: rateDiscovery(property.evidence, preferences) }))
+  return <>
     <section className="home-hero">
-      <div className="hero-sky" aria-hidden="true"><span /><span /><span /></div>
       <StreetScene className="hero-street" />
       <div className="container hero-grid">
         <div className="hero-copy">
-          <h1>Know the building <span className="gradient-text">before you sign</span> the lease.</h1>
-          <p className="hero-description">Check NYC building records before you rent.</p>
+          <p className="eyebrow"><MapPin size={15} /> NYC apartment research · all five boroughs</p>
+          <h1>Know the building <span>before you sign</span> the lease.</h1>
+          <p className="hero-description">Explore NYC building records, neighborhood conditions, and potential apartment concerns before deciding where to live.</p>
           <AddressSearch onSearch={query => navigate('/search?q=' + encodeURIComponent(query))}
             onChoose={async (building, signal) => {
               const resolved = await housing.resolveBuilding(building, signal)
               signal.throwIfAborted()
               navigate('/building/' + encodeURIComponent(resolved.id))
             }} />
+          <p className="hero-example"><Link className="text-link" to="/discover#preferences">Customize discovery preferences <ArrowRight size={15} /></Link></p>
           {mock && <p className="hero-example">Try a sample address <Link to="/search?q=123%20Example%20Street">123 Example Street <ArrowRight size={15} /></Link></p>}
         </div>
+        <FeaturedPropertyShowcase properties={properties} preferences={preferences} liveReports={!mock} />
       </div>
     </section>
-    <section className="container home-section">
-      <div className="section-heading"><h2>How it works</h2><p>Search. Review. Compare.</p></div>
+    <section className="container home-section home-reveal">
+      <div className="section-heading"><h2>From address to a closer look</h2><p>See what’s been recorded, then bring better questions to your next viewing.</p></div>
       <div className="home-steps">
         <article className="panel"><Search size={24} /><h3>Find a building</h3><p>Enter an NYC address.</p></article>
         <article className="panel"><ClipboardList size={24} /><h3>Read the records</h3><p>Check records and sources.</p></article>
         <article className="panel"><GitCompareArrows size={24} /><h3>Compare your shortlist</h3><p>Compare up to three buildings.</p></article>
       </div>
     </section>
-    <section className="container home-section home-method">
+    <section className="container home-section home-method home-reveal">
       <div>
         <h2>What we check</h2>
         <div className="method-list">{categories.map((category, index) => {
@@ -80,20 +67,23 @@ export function HomePage() {
     </section>
     <section className="container home-section">
       <div className="compare-callout">
-        <div className="compare-callout-copy"><h2>Compare buildings</h2>
-          <p>Compare records for your shortlist.</p>
-          <Link to="/compare" className="button primary">Open comparison <ArrowRight size={17} /></Link>
+        <div className="compare-callout-copy"><h2>See how two buildings compare</h2>
+          <p>Check repairs, noise, and other categories across your shortlist.</p>
+          <Link to={mock ? '/compare' : '/compare?' + new URLSearchParams({ ids: featuredComparison.map(property => property.identity.id).join(',') })}
+            className="button primary">Open comparison <ArrowRight size={17} /></Link>
         </div>
         <table className="sample-comparison">
-          <caption>Sample comparison</caption>
-          <thead><tr><th scope="col">Category</th>{samplePreviews.map(({ building }) =>
-            <th key={building.id} scope="col">{building.address}</th>)}</tr></thead>
+          <caption>Featured discovery scores</caption>
+          <thead><tr><th scope="col">Category</th>{featuredComparison.map(({ identity, address }) =>
+            <th key={identity.id} scope="col" className="showcase-comparison-address">{address.toLowerCase()}</th>)}</tr></thead>
           <tbody>{(['maintenance', 'noise'] as const).map(category => <tr key={category}>
-            <th scope="row">{categoryLabels[category]}</th>{samplePreviews.map(({ building, grades }) =>
-              <td key={building.id}><GradeBadge letter={grades.find(grade => grade.category === category)?.letter ?? null} /></td>)}
+            <th scope="row">{DISCOVERY_LABELS[category]}</th>{discoveryComparison.map(({ property, rating }) => {
+              const value = rating.categories[category]?.score
+              return <td key={property.identity.id}>{value === undefined ? 'Unavailable' : `${Math.round(value)}/100`}</td>
+            })}
           </tr>)}</tbody>
         </table>
       </div>
     </section>
-  </div>
+  </>
 }

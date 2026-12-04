@@ -1,8 +1,9 @@
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type {
   AssistantMessage, Building, BuildingComparison, BuildingReport, CategoryWeights, RatingPreferences, ScoringOptions,
 } from '../domain'
 
-export type AuthSession = { email: string; preferences: CategoryWeights | null }
+export type AccountProfile = { id?: string; email: string | null; preferences: CategoryWeights | null }
 
 export interface ScoringService {
   readonly scoring: ScoringOptions
@@ -15,16 +16,23 @@ export interface HousingDataProvider extends ScoringService {
   resolveBuilding(building: Building, signal?: AbortSignal): Promise<Building>
   getBuildingReport(id: string, signal?: AbortSignal): Promise<BuildingReport>
 }
+export type OAuthProvider = 'google' | 'github'
 export interface AuthAdapter {
   readonly available: boolean
-  getSession(signal?: AbortSignal): Promise<AuthSession | null>
-  savePreferences(weights: CategoryWeights): Promise<void>
-  signIn(email: string): Promise<string>
+  readonly configurationError: string
+  getSession(): Promise<Session | null>
+  onAuthStateChange(listener: (event: AuthChangeEvent, session: Session | null) => void): () => void
+  signInWithOAuth(provider: OAuthProvider, redirectTo: string): Promise<void>
+  signInWithEmail(email: string, redirectTo: string, createUser: boolean): Promise<string>
+  completeCallback(url: URL): Promise<Session>
+  getAccessToken(expectedUserId?: string): Promise<string | null>
   signOut(): Promise<void>
 }
+export type SavedComparison = { id: string; name: string; buildingIds: string[] }
+
 export interface SavedAdapter {
-  list(signal?: AbortSignal): Promise<string[]>
-  set(id: string, saved: boolean): Promise<void>
+  list(signal?: AbortSignal, userId?: string): Promise<string[]>
+  set(id: string, saved: boolean, userId?: string): Promise<void>
 }
 export interface AssistantService {
   readonly available: boolean
@@ -32,7 +40,7 @@ export interface AssistantService {
 }
 
 export class ServiceError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(message: string, readonly status?: number, readonly action?: string, readonly retryAfter?: string) {
     super(message)
     this.name = 'ServiceError'
   }

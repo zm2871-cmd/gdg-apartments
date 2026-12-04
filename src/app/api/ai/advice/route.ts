@@ -1,23 +1,25 @@
 import {z} from 'zod';
+import {protect} from '@/lib/rate-limit';
 import {buildingAdvice} from '@/lib/building-advice';
-import {getReport} from '@/lib/reports';
-import {guard, json, failure} from '@/lib/security';
+import {getProtectedReports,reportIdSchema} from '@/lib/reports';
+import {guard, json, failure, readJson} from '@/lib/security';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 const inputSchema = z.object({
-  buildingId: z.string().trim().min(3).max(150),
+  buildingId: reportIdSchema,
   question: z.string().trim().min(1).max(2000),
 });
 
 export async function POST(request: Request) {
   try {
     guard(request);
-    let body: unknown;
-    try { body = await request.json(); }
-    catch { return json({error: {message: 'Please send a valid JSON request.'}},400); }
-    const {buildingId, question} = inputSchema.parse(body);
-    const report = await getReport(buildingId);
+    const {buildingId, question} = inputSchema.parse(await readJson(request, 4096));
+    if (buildingId.startsWith('demo-')) {
+      return json({error: {message: 'AI advice is available only for live building reports.'}},400);
+    }
+    await protect(request, 'advisor', {cost: process.env.GEMINI_API_KEY ? 30 : 1});
+    const [report] = await getProtectedReports(request,[buildingId]);
     if (!report) return json({error: {message: 'Building report not found.'}},404);
     if (report.demo || report.identity.demo || buildingId.startsWith('demo-')) {
       return json({error: {message: 'AI advice is available only for live building reports.'}},400);

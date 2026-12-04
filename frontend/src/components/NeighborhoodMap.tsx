@@ -13,7 +13,6 @@ export default function NeighborhoodMap({ building, markers }: { building: Build
   const [filter, setFilter] = useState<GradeCategory | 'all'>('all')
   const [selected, setSelected] = useState<string>()
   const [buildingSelected, setBuildingSelected] = useState(false)
-  const styleUrl = import.meta.env.VITE_MAP_STYLE_URL?.trim()
   const filters = categories.filter(category => !starterFilters.some(starter => starter === category) && markers.some(marker => marker.category === category))
   const filtered = useMemo(() => markers.filter(marker => filter === 'all' || marker.category === filter), [markers, filter])
   const geographic = useMemo(() => filtered.filter((marker): marker is GeographicMarker => marker.point.kind === 'geographic'), [filtered])
@@ -49,7 +48,7 @@ export default function NeighborhoodMap({ building, markers }: { building: Build
       </div>
       : validCoordinates(building.position)
         ? <Suspense fallback={<Skeleton variant="map" count={1} label="Loading neighborhood map" />}>
-          <GeographicMap position={building.position} styleUrl={styleUrl} markers={geographic} selected={selected} onSelect={select} />
+          <GeographicMap position={building.position} markers={geographic} selected={selected} onSelect={select} />
         </Suspense>
         : <div className="map-placeholder"><MapPin size={20} /> Map unavailable: missing location.</div>}
     <div className="neighborhood-body">

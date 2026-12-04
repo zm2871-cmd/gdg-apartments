@@ -1,3 +1,55 @@
-'use client';
-import {useEffect,useRef,useState} from 'react';import {MapPin} from 'lucide-react';import type {Report} from '@/lib/domain';import 'maplibre-gl/dist/maplibre-gl.css';
-export default function BuildingMap({report}:{report:Report}){const el=useRef<HTMLDivElement>(null);const [error,setError]=useState(false);const style=process.env.NEXT_PUBLIC_MAP_STYLE_URL;useEffect(()=>{if(!style||!el.current||report.demo)return;let disposed=false;let map:import('maplibre-gl').Map|undefined;import('maplibre-gl').then(m=>{if(disposed||!el.current)return;map=new m.Map({container:el.current,style,center:[report.identity.lng,report.identity.lat],zoom:15,attributionControl:{compact:true}});map.addControl(new m.NavigationControl());new m.Marker({color:'#0d5449'}).setLngLat([report.identity.lng,report.identity.lat]).setPopup(new m.Popup().setText(report.identity.address)).addTo(map);report.records.filter(e=>e.lat&&e.lng).slice(0,60).forEach(e=>new m.Marker({color:e.scope==='nearby'?'#b78c40':'#57846d',scale:.55}).setLngLat([e.lng!,e.lat!]).setPopup(new m.Popup().setText(`${e.kind}: ${e.description}`)).addTo(map!));map.on('error',()=>setError(true));}).catch(()=>setError(true));return ()=>{disposed=true;map?.remove();};},[report,style]);return <>{style&&!report.demo&&!error?<div ref={el} className="map-container" aria-label="Building and record locations"/>:<div className="map-fallback"><MapPin size={30}/><p>{report.demo?'Synthetic location — no real building represented.':error?'Map tiles unavailable. Use the record list below.':'Map tiles are not configured. The report remains fully available.'}</p>{!report.demo&&<small>{report.identity.lat.toFixed(5)}, {report.identity.lng.toFixed(5)}</small>}</div>}<p className="chart-note">Nearby noise is neighborhood context, not evidence about your unit. The public record list is the map’s accessible alternative.</p></>;}
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { MapPin } from 'lucide-react'
+import type { Map } from 'maplibre-gl'
+import type { Report } from '@/lib/domain'
+import { defaultBasemapStyle, watchBasemap, type BasemapStatus } from '../../shared/basemap'
+import 'maplibre-gl/dist/maplibre-gl.css'
+
+export default function BuildingMap({ report }: { report: Report }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [status, setStatus] = useState<BasemapStatus>('loading')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!container.current || report.demo) return
+    let disposed = false
+    let map: Map | undefined
+    let stopWatching: (() => void) | undefined
+    setStatus('loading')
+    import('maplibre-gl').then(lib => {
+      if (disposed || !container.current) return
+      const { lng, lat, address } = report.identity
+      map = new lib.Map({
+        container: container.current, style: process.env.NEXT_PUBLIC_MAP_STYLE_URL?.trim() || defaultBasemapStyle,
+        center: [lng, lat], zoom: 15, attributionControl: { compact: true }, cooperativeGestures: true,
+      })
+      const instance = map
+      stopWatching = watchBasemap(instance, setStatus)
+      map.addControl(new lib.NavigationControl({ showCompass: false }))
+      new lib.Marker({ color: '#065f46' }).setLngLat([lng, lat]).setPopup(new lib.Popup().setText(address)).addTo(instance)
+      for (const record of report.records.filter(record => record.lat !== undefined && record.lng !== undefined).slice(0, 60)) {
+        if (record.lng == null || record.lat == null) continue
+        new lib.Marker({ color: record.scope === 'nearby' ? '#8c6718' : '#137553', scale: .55 })
+          .setLngLat([record.lng, record.lat]).setPopup(new lib.Popup().setText(record.description)).addTo(instance)
+      }
+    }).catch(() => {
+      if (!disposed) setStatus('unavailable')
+    })
+    return () => { disposed = true; stopWatching?.(); map?.remove() }
+  }, [report, attempt])
+
+  return <>
+    {report.demo ? <div className="map-fallback"><MapPin size={24} aria-hidden="true" /><p>Fictional location for this example report.</p></div> :
+      <>
+        <div ref={container} className="map-container" role="region" aria-label="Building and record locations" hidden={status === 'unavailable'} />
+        {status === 'loading' && <p className="status" role="status">Loading street map…</p>}
+        {(status === 'unavailable' || status === 'degraded') && <div className="map-fallback">
+          <p role="status">{status === 'degraded' ? 'Some street detail is unavailable.' : 'Street map unavailable. Browse the records below.'}</p>
+          <button type="button" className="button secondary" onClick={() => setAttempt(value => value + 1)}>Retry street map</button>
+        </div>}
+      </>}
+    <p className="chart-note">Nearby noise provides neighborhood context. The public record list includes locations where available.</p>
+  </>
+}

@@ -1,2 +1,14 @@
-import {z} from 'zod';import {getReport} from '@/lib/reports';import {guard,json,failure} from '@/lib/security';
-export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){try{guard(req);const id=z.string().regex(/^(nyc-[a-f0-9]{24}|demo-[123])$/).parse((await params).id);const r=await getReport(id);if(!r)throw new Error('NOT_FOUND');return json(r);}catch(e){return failure(e);}}
+import { getProtectedReports, reportIdSchema } from '@/lib/reports';
+import { failure, guard, json } from '@/lib/security';
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    guard(req);
+    const id = reportIdSchema.parse((await params).id);
+    const [report] = await getProtectedReports(req, [id]);
+    if (!report) throw new Error('NOT_FOUND');
+    return json(report);
+  } catch (error) {
+    return failure(error);
+  }
+}

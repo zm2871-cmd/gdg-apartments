@@ -20,10 +20,27 @@ function report(id: string) {
 
 test('ranks selected saved buildings and shows the records behind the order', async ({ page }) => {
   const requests: unknown[] = []
-  await page.route('**/api/account', route => route.fulfill({ json: { email: 'renter@example.com', preferences: weights } }))
-  await page.route('**/api/saved', route => route.fulfill({ json: {
-    buildings: [{ building_id: first }, { building_id: second }], comparisons: [],
-  } }))
+  await page.route('**/api/account', route => route.fulfill({ json: { id: 'verified-visitor', email: 'renter@example.com', preferences: weights } }))
+  await page.route('**/api/discovery/profile', route => route.fulfill({ json: { preferences: null, revision: null } }))
+  const comparisonId = 'saved-shortlist'
+  let saved = false
+  await page.route('**/api/saved', route => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      expect(request.postDataJSON()).toMatchObject({ kind: 'comparison', ids: [first, second], operation: expect.any(String) })
+      saved = true
+      return route.fulfill({ json: { saved: true } })
+    }
+    if (request.method() === 'DELETE') {
+      expect(request.postDataJSON()).toEqual({ kind: 'comparison', id: comparisonId })
+      saved = false
+      return route.fulfill({ json: { deleted: true } })
+    }
+    return route.fulfill({ json: {
+      buildings: [{ building_id: first }, { building_id: second }],
+      comparisons: saved ? [{ id: comparisonId, name: 'My shortlist', building_ids: [first, second] }] : [],
+    } })
+  })
   await page.route('**/api/buildings/*', route => route.fulfill({ json: report(decodeURIComponent(route.request().url().split('/').at(-1)!)) }))
   await page.route('**/api/compare', route => {
     requests.push(route.request().postDataJSON())
@@ -57,7 +74,7 @@ test('ranks selected saved buildings and shows the records behind the order', as
       services: createServices({ VITE_DATA_PROVIDER: 'api', VITE_API_BASE_URL: '/api' }, localStorage),
     }))
   })
-  await expect(page.getByRole('heading', { name: 'Compare saved buildings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Compare buildings' })).toBeVisible()
   await page.getByRole('button', { name: '1 First Street' }).click()
   await page.getByRole('button', { name: '2 Second Street' }).click()
   const summary = page.locator('.compare-summary')
@@ -76,5 +93,13 @@ test('ranks selected saved buildings and shows the records behind the order', as
   await summary.getByText('Ranking details').click()
   await expect(summary.getByText('Heat violation reported')).toBeVisible()
   await expect(summary.getByRole('link', { name: 'HPD violations' })).toHaveAttribute('href', 'https://data.cityofnewyork.us/d/wvxf-dwi5')
-  expect(requests).toEqual([{ ids: [first, second], weights }])
+  await expect(summary.getByText('100% of your priority weight could be compared', { exact: false })).toBeVisible()
+  expect(requests).toEqual([{ ids: [first, second] }])
+  await page.getByRole('button', { name: 'Save comparison' }).click()
+  await expect(page.getByText('Comparison saved.')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Saved', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'My shortlist' })).toHaveAttribute('href', '/compare?ids=' + first + '%2C' + second)
+  await page.getByRole('button', { name: 'Remove comparison' }).click()
+  await expect(page.getByRole('link', { name: 'My shortlist' })).toHaveCount(0)
+  expect(saved).toBe(false)
 })
