@@ -167,6 +167,12 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
 }
 
 export class ApiHousingDataProvider implements HousingDataProvider {
+  async getBuildingSummary(buildingId: string, signal?: AbortSignal) {
+    return this.client.request('/ai/summary', z.object({summary: z.string().min(1), fallback: z.boolean(), checkedAt: date}), {
+      method: 'POST', body: JSON.stringify({buildingId}), signal,
+    })
+  }
+
   readonly mode = 'api' as const
   readonly scoring: ScoringOptions = {
     defaults: { maintenance: 3, heat: 3, pests: 3, bedbugs: 3, noise: 3 },
