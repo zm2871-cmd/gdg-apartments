@@ -1,0 +1,30 @@
+:root {
+  --primary: var(--green-hover);
+  --ink: var(--text);
+  --cream: var(--canvas);
+  --sage: var(--green-light);
+}
+
+.header, .nav, .footer-bottom a { color: var(--text); }
+.header { background: var(--surface); }
+.header .brand, .footer-top .brand { font-family: system-ui, sans-serif; font-size: 1.1rem; letter-spacing: -.035em; }
+.nav-shell .mobile-toggle { min-width: var(--control-height); min-height: var(--control-height); }
+.nav a:not(.button) { display: inline-flex; align-items: center; min-height: var(--control-height); }
+.button, .field, .controls select, .form-stack input::file-selector-button { border-radius: var(--radius-control); }
+.button, .form-stack input::file-selector-button { min-height: var(--control-height); }
+.button:active:enabled { filter: brightness(.93); }
+.button:disabled { cursor: default; }
+.button[aria-busy="true"] { cursor: progress; }
+.button.secondary:hover { background: var(--green-light); }
+.prose a.button { color: white; text-decoration: none; }
+.prose a.button.secondary { color: var(--green-hover); }
+.field, .controls select { border-color: var(--control-border); max-width: 100%; }
+.form-stack .upload { overflow-wrap: anywhere; }
+.upload input::file-selector-button { cursor: pointer; color: var(--green-hover); background: var(--surface); border: 1px solid var(--control-border); padding: 4px 10px; margin-inline-end: 8px; }
+.upload input::file-selector-button:hover { background: var(--green-light); }
+:is(a, button, select, input, textarea, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.map-container { position: relative; }
+.map-container .maplibregl-ctrl-group button { width: var(--control-height); height: var(--control-height); }
+@media (max-width: 50rem) {
+  .nav { top: 100%; max-height: 65dvh; overflow: auto; }
+}

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useRequest } from '../app/useRequest'
 import { useWorkspace } from '../app/workspace'
 import { AssistantPanel } from '../components/AssistantPanel'
+import { DiscoveryPriorityReminder, RecentDiscoveryRating } from '../components/DiscoveryPriorityReminder'
 import { GradeRows, SourceLabel } from '../components/Grades'
 import { RecentIssues } from '../components/RecentIssues'
 import { BuildingActions, EmptyState, ErrorPanel, Skeleton } from '../components/ui'
@@ -34,7 +35,7 @@ export default function BuildingReportPage() {
 }
 
 function Report({ report }: { report: BuildingReport }) {
-  const { assistant } = useWorkspace()
+  const { assistant, housing } = useWorkspace()
   const { building, checkedAt, summary, grades, issues, coverage, changes, questions, nearby } = report
   return <div className="container report-page">
     <nav aria-label="Breadcrumb" className="breadcrumbs">
@@ -54,6 +55,8 @@ function Report({ report }: { report: BuildingReport }) {
       </div>
       <BuildingActions building={building} />
     </div>
+    <DiscoveryPriorityReminder context="report" />
+    <RecentDiscoveryRating reportId={building.id} mock={housing.mode === 'mock'} />
     <section className="panel glance" aria-labelledby="glance-title">
       <span className="glance-icon"><House size={19} /></span>
       <div><h2 id="glance-title">At a glance</h2><p>{summary || (summary === '' ? 'No summary was supplied for this report.' : 'A summary is unavailable for this report.')}</p></div>

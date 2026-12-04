@@ -1,5 +1,5 @@
 import { categories, labels, type Category, type Evidence, type Report, type Score } from '../domain';
-import { sourceNames } from '../nyc/client';
+import { sourceNames } from '../nyc/sources';
 
 export const SCORING_CONFIG = {
   version: 'v0.1-pilot',
@@ -27,10 +27,14 @@ export function shortlistGrade(score: number): ShortlistGrade {
   return grades[Math.min(grades.length - 1, Math.floor(score * grades.length + 1e-9))];
 }
 
-export function groupKey(e: Evidence) {
+export function groupKey(e: Evidence, nycDay?: string) {
   return e.kind === 'complaint'
-    ? `${e.category}:${e.scope}:${e.analysisKey ?? e.description.toLowerCase()}:${new Date(e.date).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })}`
+    ? `${e.category}:${e.scope}:${e.analysisKey ?? e.description.toLowerCase()}:${nycDay ?? new Date(e.date).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })}`
     : e.id;
+}
+
+export function isResolvedViolation(event: Evidence) {
+  return event.kind === 'violation' && /^(close|closed|resolved)$/i.test(event.status);
 }
 
 function contributingRecords(events: Evidence[], now: Date) {
@@ -48,7 +52,7 @@ function contributingRecords(events: Evidence[], now: Date) {
 function contribution(event: Evidence, now: Date) {
   const age = (+now - Date.parse(event.date)) / 86400000;
   const recency = age <= 365 ? 1 : age <= 1095 ? .35 : .1;
-  const resolved = event.kind === 'violation' && /^(close|closed|resolved)$/i.test(event.status);
+  const resolved = isResolvedViolation(event);
   return event.severity * SCORING_CONFIG.reliability[event.kind] * recency * (resolved ? .3 : 1);
 }
 
@@ -83,7 +87,7 @@ const sourcesByCategory: Record<Category, string[]> = {
   noise: [sourceNames.noise],
 };
 
-type CategoryDetail = {
+export type CategoryDetail = {
   category: Category;
   comparable: boolean;
   reason: string | null;
@@ -98,7 +102,7 @@ type CategoryDetail = {
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 
-function hasReliableBuildingSize(report: Report) {
+export function hasReliableBuildingSize(report: Report) {
   const { confidence, lotBuildings, lotUnits } = report.identity;
   return confidence === 'building' && lotBuildings === 1 &&
     typeof lotUnits === 'number' && Number.isFinite(lotUnits) && lotUnits > 0;
@@ -157,8 +161,7 @@ function isClose(burdens: number[], measure: 'per_100_units' | 'nearby_200m') {
   return max - min < SCORING_CONFIG.minimumGap[measure] || (min > 0 && max < min * SCORING_CONFIG.minimumRatio);
 }
 
-function compareLive(reports: Report[], weights: Record<Category, number>, now = new Date()) {
-  const categoryDetails = categories.map(category => shortlistCategory(reports, category, weights[category], now));
+export function rankShortlist(ids: string[], categoryDetails: CategoryDetail[], weights: Record<Category, number>) {
   const common = categoryDetails.filter(detail => detail.comparable).map(detail => detail.category);
   const missing = categories.filter(category => !common.includes(category));
   const selected = categoryDetails.filter(detail => detail.comparable && weights[detail.category] > 0);
@@ -174,11 +177,11 @@ function compareLive(reports: Report[], weights: Record<Category, number>, now =
       return { ...row, share, grade: shortlistGrade(share) };
     }) };
   });
-  const ranked = reports.map(report => {
-    if (!decisiveWeight) return { id: report.identity.id, value: null };
+  const ranked = ids.map(id => {
+    if (!decisiveWeight) return { id, value: null };
     const value = graded.filter(detail => detail.values[0].share !== null).reduce((sum, detail) =>
-      sum + weights[detail.category] * detail.values.find(row => row.id === report.identity.id)!.share!, 0) / decisiveWeight;
-    return { id: report.identity.id, value: round(value) };
+      sum + weights[detail.category] * detail.values.find(row => row.id === id)!.share!, 0) / decisiveWeight;
+    return { id, value: round(value) };
   });
 
   const totalWeight = categories.reduce((sum, category) => sum + weights[category], 0);
@@ -193,7 +196,7 @@ function compareLive(reports: Report[], weights: Record<Category, number>, now =
   const order = ranked.filter(row => row.value !== null).sort((a, b) => a.value! - b.value!);
   const clearWinner = order.length > 1 && order[1].value! - order[0].value! >= SCORING_CONFIG.overallMargin;
   const anyRecords = selected.some(detail => detail.values.some(value => (value.burden ?? 0) > 0));
-  const status = !enoughPriorities ? 'insufficient_evidence'
+  const status: 'ranked' | 'tied' | 'insufficient_evidence' = !enoughPriorities ? 'insufficient_evidence'
     : decisiveWeight === 0 ? anyRecords ? 'tied' : 'insufficient_evidence'
       : clearWinner ? 'ranked' : 'tied';
   const percent = Math.round(priorities.share * 100);
@@ -213,6 +216,11 @@ function compareLive(reports: Report[], weights: Record<Category, number>, now =
     missing,
     recommendedBuildingId: status === 'ranked' ? order[0].id : null,
   };
+}
+
+function compareLive(reports: Report[], weights: Record<Category, number>, now = new Date()) {
+  const details = categories.map(category => shortlistCategory(reports, category, weights[category], now));
+  return rankShortlist(reports.map(report => report.identity.id), details, weights);
 }
 
 function compareSynthetic(reports: Report[], weights: Record<Category, number>) {

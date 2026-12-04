@@ -56,6 +56,12 @@
 .grade-footnote { display: flex; align-items: flex-start; gap: 7px; margin-top: 13px; color: var(--muted); font-size: .74rem; }
 .grade-footnote svg { margin-top: 1px; color: #50715e; }
 .grade-details { border-top: 1px solid var(--border); padding: 14px; font-size: .82rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .grade-entry, .grade-row { transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard); }
+  .grade-chevron { transition: transform var(--motion-standard) var(--ease-standard); }
+  .grade-details { animation: grade-details-in var(--motion-standard) var(--ease-enter); }
+}
+@keyframes grade-details-in { from { opacity: .5; transform: translateY(-3px); } }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; margin-bottom: 12px; }
 .detail-grid dt { color: var(--muted); font-size: .73rem; margin-bottom: 3px; }
 .subcategory-list, .record-list { list-style: none; padding: 0; }
@@ -155,15 +161,16 @@
 .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .filter {
   padding: 0 13px;
-  min-height: 34px;
-  border: 1px solid #c3e2d6;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--green);
+  min-height: var(--control-height-compact);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--green-hover);
   font-weight: 680;
   font-size: .75rem;
 }
-.filter:hover { background: #ecf9f4; }
+.filter:hover:enabled:not([aria-pressed="true"]) { background: var(--green-light); }
+.filter:active:enabled { filter: brightness(.93); }
 .filter[aria-pressed="true"] { color: #fff; background: var(--green); border-color: var(--green); }
 .marker-detail { margin-top: 11px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #f2faf7; font-size: .82rem; }
 .marker-detail p { margin: 2px 0; color: var(--muted); }
@@ -172,9 +179,14 @@
 .marker-list summary { cursor: pointer; padding-block: 4px; }
 .marker-list ul { padding: 0; list-style: none; }
 .marker-list button { text-align: left; background: transparent; border: 0; color: var(--green); text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
-.geo-map { position: relative; height: 274px; }
+.geo-map { position: relative; height: 274px; isolation: isolate; background: #e5eeeb; }
 .geo-canvas { width: 100%; height: 100%; }
-.geo-map .map-placeholder { position: absolute; inset: 0; min-height: 0; }
+.basemap-notice { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-5); text-align: center; background: #e5eeeb; color: var(--muted); }
+.basemap-loading { pointer-events: none; }
+.basemap-degraded { inset: var(--space-2) auto auto var(--space-2); max-width: calc(100% - 70px); font-size: .78rem; padding: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.geo-map .maplibregl-ctrl-group button { width: var(--control-height); height: var(--control-height); }
+.geo-map .maplibregl-ctrl-group button:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--focus); outline-offset: -2px; }
+.geo-map .maplibregl-ctrl-attrib { max-width: calc(100% - var(--space-2)); }
 .geo-pin, .geo-building { background: var(--pin, var(--green)); border-radius: 50%; border: 2px solid #fff; }
 .geo-pin { width: 30px; height: 30px; }
 .geo-building { width: 30px; height: 30px; color: #fff; display: grid; place-items: center; }

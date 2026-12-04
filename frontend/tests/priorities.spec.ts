@@ -30,7 +30,7 @@ test('asks a new account for priorities, saves them, and permits later edits', a
       writes.push(stored)
       return route.fulfill({ json: { saved: true } })
     }
-    return route.fulfill({ json: { email: 'renter@example.com', preferences: stored } })
+    return route.fulfill({ json: { id: 'verified-visitor', email: 'renter@example.com', preferences: stored } })
   })
   await page.route('**/api/saved', route => route.fulfill({ json: { buildings: [], comparisons: [] } }))
   await mountApiApp(page)
@@ -51,7 +51,8 @@ test('asks a new account for priorities, saves them, and permits later edits', a
   expect(writes).toHaveLength(1)
   expect(writes[0].heat).toBe(5)
 
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Account' }).click()
+  await page.getByLabel('Account menu for renter').click()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Account settings', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
   await expect(page.getByRole('slider', { name: 'Heat & hot water' })).toHaveValue('5')
   await page.getByRole('slider', { name: 'Heat & hot water' }).focus()

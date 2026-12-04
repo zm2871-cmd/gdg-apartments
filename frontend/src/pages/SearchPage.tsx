@@ -62,7 +62,7 @@ export default function SearchPage() {
           </EmptyState> : <>
             <div className="panel-heading results-heading"><h2>Search results</h2><span role="status">{state.data.length} {state.data.length === 1 ? 'address' : 'addresses'}</span></div>
             <ul className="result-list">{state.data.map(building => <li key={building.id}>
-              <button className="panel result" type="button" disabled={!!opening} onClick={() => void openResult(building)}>
+              <button className="panel result" type="button" disabled={!!opening} aria-busy={opening === building.id} onClick={() => void openResult(building)}>
                 <MapPin size={21} /><span><strong>{building.address}</strong><small>{building.borough}{building.sample ? ' · Sample data' : ''}</small></span>
                 <span className="result-arrow">{opening === building.id ? 'Opening…' : <ArrowRight size={18} />}</span>
               </button>

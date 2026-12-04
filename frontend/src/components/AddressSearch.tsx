@@ -30,7 +30,7 @@ export function AddressSearch({ initial = '', label = 'NYC address', button = 'S
   const loading = open && eligible && !current
 
   useEffect(() => {
-    if (!open || !eligible) return
+    if (!open || !eligible || current) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       housing.searchBuildings(term, controller.signal).then(buildings => {
@@ -40,7 +40,7 @@ export function AddressSearch({ initial = '', label = 'NYC address', button = 'S
       })
     }, 180)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [housing, term, eligible, open])
+  }, [housing, term, eligible, open, current])
 
   async function choose(building: Building) {
     if (selection.current) return
@@ -77,6 +77,7 @@ export function AddressSearch({ initial = '', label = 'NYC address', button = 'S
     } else if (suggestions.length === 1) {
       void choose(suggestions[0])
     } else {
+      if (current?.error) setResults(undefined)
       setOpen(true)
       input.current?.focus()
     }
@@ -107,7 +108,7 @@ export function AddressSearch({ initial = '', label = 'NYC address', button = 'S
         autoComplete="off" maxLength={120} placeholder={compact ? 'Search another NYC address' : 'Search an NYC address...'}
         value={query} onFocus={() => setOpen(true)} onKeyDown={handleKey}
         onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); setError('') }} />
-      <button className="button primary" disabled={choosing} type="submit" aria-label={button}>
+      <button className="button primary" disabled={choosing} aria-busy={choosing} type="submit" aria-label={button}>
         {compact ? <ArrowRight size={16} /> : choosing ? 'Opening…' : button}
       </button>
     </div>

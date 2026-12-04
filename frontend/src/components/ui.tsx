@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { ArrowRight, Bookmark, CircleAlert, GitCompareArrows } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
+import { useAuth } from '../app/AuthContext'
+import SaveAccess from './SaveAccess'
 import { useWorkspace } from '../app/workspace'
 import type { Building, Letter } from '../domain'
 
@@ -32,13 +34,17 @@ export function EmptyState({ title, children, action }: { title: string; childre
 }
 
 export function BuildingActions({ building, compact = false }: { building: Building; compact?: boolean }) {
-  const { auth, session, sessionLoading, savedLoading, savedError, savedIds, saveBuilding, compareIds, setCompareIds } = useWorkspace()
+  const { housing, savedLoading, savedError, savedIds, saveBuilding, compareIds, setCompareIds } = useWorkspace()
+  const { user, loading } = useAuth()
+  const [access, setAccess] = useState(false)
+  const cloud = housing.mode === 'api'
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const saved = savedIds.includes(building.id)
   const comparing = compareIds.includes(building.id)
 
   async function toggleSave() {
+    if (cloud && !user) {setAccess(true); return}
     setError('')
     setPending(true)
     try { await saveBuilding(building.id, !saved) }
@@ -54,17 +60,16 @@ export function BuildingActions({ building, compact = false }: { building: Build
 
   return <div className="building-actions">
     <div className="action-row">
-      {auth.available && !session && !sessionLoading
-        ? <Link className="button secondary" to="/account"><Bookmark size={16} /> Sign in to save</Link>
-        : <button className="button secondary" disabled={pending || savedLoading || !!savedError || (auth.available && building.sample)}
-          title={savedError || (auth.available && building.sample ? 'Sample reports cannot be saved to an account.' : undefined)}
-          aria-pressed={saved} onClick={toggleSave}><Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-          {pending ? 'Saving…' : saved ? compact ? 'Remove saved' : 'Saved' : 'Save'}</button>}
-      <button className={'button ' + (comparing || compact ? 'secondary' : 'primary')} aria-pressed={comparing} onClick={toggleCompare}>
+      <button type="button" className="button secondary" aria-busy={pending} disabled={pending || loading || (!!user && (savedLoading || !!savedError)) || (cloud && building.sample)}
+        title={savedError || (cloud && building.sample ? 'Sample reports cannot be saved to an account.' : undefined)}
+        aria-pressed={saved} onClick={toggleSave}><Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+        {pending ? 'Saving…' : saved ? compact ? 'Remove saved' : 'Saved' : 'Save'}</button>
+      <button type="button" className={'button ' + (comparing || compact ? 'secondary' : 'primary')} aria-pressed={comparing} onClick={toggleCompare}>
         <GitCompareArrows size={16} /> {comparing ? 'Remove from compare' : 'Add to compare'}
       </button>
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
+    {access && <SaveAccess target={{kind:'building', id:building.id}} close={() => setAccess(false)} />}
   </div>
 }
 

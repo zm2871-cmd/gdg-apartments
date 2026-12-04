@@ -54,7 +54,9 @@ export function AssistantPanel({ building, service }: { building: Building; serv
       </li>)}</ul>
       <form onSubmit={submit}><label htmlFor="assistant-question">Ask about {building.address}</label>
         <textarea required maxLength={2000} id="assistant-question" value={question} onChange={event => setQuestion(event.target.value)} />
-        <button type="submit" className="button primary" disabled={loading || !question.trim() || question.trim().length > 2000}>Send question</button>
+        <button type="submit" className="button primary" aria-busy={loading} disabled={loading || !question.trim() || question.trim().length > 2000}>
+          {loading ? 'Sending…' : 'Send question'}
+        </button>
       </form>
       {loading && <p role="status">Waiting for a response…</p>}
       {error && <p role="alert" className="inline-error">{error}</p>}

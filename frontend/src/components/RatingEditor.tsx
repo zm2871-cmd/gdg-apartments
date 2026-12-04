@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from 'react'
 import { RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { useAuth } from '../app/AuthContext'
 import { useWorkspace } from '../app/workspace'
 import { categories, categoryLabels } from '../domain'
 import { defaultPreferences, validatePreferences } from '../services/preferences'
 
 export function RatingEditor() {
-  const { housing, session, preferences, savePreferences } = useWorkspace()
+  const { housing, preferences, savePreferences } = useWorkspace()
+  const { user } = useAuth()
   const options = housing.scoring
   const [draft, setDraft] = useState(preferences)
   const [error, setError] = useState('')
@@ -31,7 +33,7 @@ export function RatingEditor() {
       catch (error) { setError(error instanceof Error ? error.message : 'Could not save preferences.') }
       finally { setPending(false) }
     }}>
-      <p className="muted">{housing.mode === 'mock' ? 'Sample weights adjust the demonstration comparison score. Preferences are saved on this device.' : session ? 'Weights apply to categories with comparable data. Preferences are saved to your account.' : 'Sign in to save your priorities to your account.'}</p>
+      <p className="muted">{housing.mode === 'mock' ? 'Sample weights adjust the demonstration comparison score. Preferences are saved on this device.' : user ? 'Weights apply to categories with comparable data. Preferences are saved to your account.' : 'Weights apply to categories with comparable data. Sign in to save priorities to your account.'}</p>
       <fieldset className="rating-mode"><legend>Weighting mode</legend>
         {modes.map(([mode, label]) => <label key={mode}>
           <input type="radio" name={id + '-mode'} value={mode} checked={draft.mode === mode}
@@ -60,7 +62,7 @@ export function RatingEditor() {
       </div>)}</div>}
       {draft.mode === 'advanced' && <p className="muted">Subcategory weights apply when each selected building has a grade for that subcategory.</p>}
       <div className="action-row preferences-actions">
-        <button className="button primary" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save preferences'}</button>
+        <button className="button primary" type="submit" disabled={pending} aria-busy={pending}>{pending ? 'Saving…' : 'Save preferences'}</button>
         <button className="button secondary" type="button" onClick={() => {
           setDraft(defaultPreferences(options)); setError(''); setNotice('Defaults restored in the editor. Save to apply.')
         }}><RotateCcw size={15} /> Reset to defaults</button>

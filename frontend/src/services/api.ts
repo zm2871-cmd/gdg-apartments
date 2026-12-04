@@ -3,7 +3,8 @@ import {
   categories, type Building, type BuildingReport, type CategoryWeights, type Coverage, type Grade, type GradeCategory,
   type Issue, type RatingPreferences, type ScoringOptions, type Source,
 } from '../domain'
-import { ServiceError, type AuthAdapter, type HousingDataProvider, type SavedAdapter, type AssistantService } from './contracts'
+import { ServiceError, type AccountProfile, type HousingDataProvider, type SavedAdapter, type SavedComparison, type AssistantService } from './contracts'
+import { getChallengeToken } from './securityChallenge'
 import { validatePreferences, weightsSchema } from './preferences'
 
 const category = z.enum(categories)
@@ -54,31 +55,63 @@ const comparisonSchema = z.object({
   }).nullable().optional(),
 })
 
+type ApiRequestOptions = RequestInit & { requiresAuth?: boolean; authenticatedUserId?: string }
+
 export class ApiClient {
   private readonly base: string
-  constructor(base: string, private readonly fetcher: typeof fetch = (...args) => fetch(...args)) {
+  constructor(
+    base: string,
+    private readonly fetcher: typeof fetch = (...args) => fetch(...args),
+    private readonly getAccessToken?: (expectedUserId?: string) => Promise<string | null>,
+  ) {
     this.base = base.trim().replace(/\/+$/, '')
     if (!/^\/(?!\/)/.test(this.base) && !/^https?:\/\/[^/]+/.test(this.base)) {
       throw new ServiceError('Set VITE_API_BASE_URL to an HTTP URL or a path such as /api.')
     }
   }
 
-  async request<T>(path: string, schema: z.ZodType<T>, options: RequestInit = {}) {
-    let response: Response
+  async fetchResponse(path: string, options: ApiRequestOptions = {}) {
+    const { requiresAuth, authenticatedUserId, ...request } = options
+    request.signal?.throwIfAborted()
+    const headers = new Headers(request.headers)
+    if (requiresAuth && authenticatedUserId) headers.set('X-Hearthstone-Account', authenticatedUserId)
+    if (!headers.has('Accept')) headers.set('Accept', 'application/json')
+    if (request.body) headers.set('Content-Type', 'application/json')
+    if (requiresAuth && this.getAccessToken) {
+      const token = await this.getAccessToken(authenticatedUserId)
+      if (!token) throw new ServiceError('Sign in to access your account.', 401)
+      headers.set('Authorization', 'Bearer ' + token)
+    }
+    request.signal?.throwIfAborted()
+    const send = () => this.fetcher(this.base + path, {
+      ...request, credentials: requiresAuth && this.getAccessToken ? 'omit' : 'include', headers,
+    })
     try {
-      response = await this.fetcher(this.base + path, {
-        ...options, credentials: 'include',
-        headers: { Accept: 'application/json', ...(options.body && { 'Content-Type': 'application/json' }) },
-      })
+      let response = await send()
+      if (path !== '/auth' && response.status === 403) {
+        const result = await response.clone().json().catch(() => null)
+        const action = result?.error?.action
+        if (typeof action === 'string' && ['CAPTCHA_REQUIRED', 'CAPTCHA_INVALID'].includes(result?.error?.code)) {
+          const token = await getChallengeToken(action, request.signal ?? undefined)
+          headers.set('X-Turnstile-Token', token)
+          response = await send()
+        }
+      }
+      return response
     } catch (error) {
-      if (options.signal?.aborted) throw error
+      if (options.signal?.aborted || error instanceof Error && error.message.startsWith('Security')) throw error
       throw new ServiceError('The service is unreachable. Check your connection and try again.')
     }
+  }
+
+  async request<T>(path: string, schema: z.ZodType<T>, options: ApiRequestOptions = {}) {
+    const response = await this.fetchResponse(path, options)
     const payload: unknown = await response.json().catch(() => null)
     if (options.signal?.aborted) options.signal.throwIfAborted()
     if (!response.ok) {
-      const parsed = z.object({ error: z.object({ message: z.string() }) }).safeParse(payload)
-      throw new ServiceError(parsed.success ? parsed.data.error.message : 'The service could not complete this request.', response.status)
+      const parsed = z.object({ error: z.object({ message: z.string(), code: z.string().optional(), action: z.string().optional() }) }).safeParse(payload)
+      throw new ServiceError(parsed.success ? parsed.data.error.message : 'The service could not complete this request.', response.status,
+        parsed.success ? parsed.data.error.action : undefined, response.headers.get('Retry-After') ?? undefined)
     }
     const parsed = schema.safeParse(payload)
     if (!parsed.success) throw new ServiceError('The service returned an unexpected response.')
@@ -158,15 +191,24 @@ export class ApiHousingDataProvider implements HousingDataProvider {
     subcategories: {},
     supportsAdvanced: false,
   }
+  private readonly addressCache = new Map<string, { buildings: Building[]; expires: number }>()
   constructor(private readonly client: ApiClient) {}
 
   async searchBuildings(query: string, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    const key = query.trim().toLowerCase()
+    const cached = this.addressCache.get(key)
+    if (cached && cached.expires > Date.now()) return cached.buildings
     const { candidates } = await this.client.request('/address/autocomplete?' + new URLSearchParams({ q: query }), z.object({
       candidates: z.array(identity),
     }), { signal })
-    return [...new Map(candidates.map(candidate => [candidate.id, candidate])).values()].map(candidate => ({
+    const buildings = [...new Map(candidates.map(candidate => [candidate.id, candidate])).values()].map(candidate => ({
       ...mapBuilding(candidate), address: candidate.address,
     }))
+    const oldest = this.addressCache.keys().next().value
+    if (this.addressCache.size >= 12 && oldest !== undefined) this.addressCache.delete(oldest)
+    this.addressCache.set(key, { buildings, expires: Date.now() + 30_000 })
+    return buildings
   }
 
   async resolveBuilding(candidate: Building, signal?: AbortSignal) {
@@ -202,33 +244,33 @@ export class ApiHousingDataProvider implements HousingDataProvider {
   }
 }
 
-export class ApiAuthAdapter implements AuthAdapter {
-  readonly available = true
+export class ApiAccountAdapter {
   constructor(private readonly client: ApiClient) {}
-  async getSession(signal?: AbortSignal) {
+  async getProfile(signal?: AbortSignal, userId?: string): Promise<AccountProfile | null> {
     try {
-      const account = await this.client.request('/account', z.object({ email: z.email(), preferences: z.unknown().optional() }), { signal })
-      const saved = weightsSchema.safeParse(account.preferences)
-      return { email: account.email, preferences: saved.success && Object.values(saved.data).some(Boolean) ? saved.data : null }
+      const account = await this.client.request('/account', z.object({
+        id: z.string().optional(), email: z.email().nullish(), preferences: z.unknown().optional(),
+      }), { signal, requiresAuth: true, authenticatedUserId: userId })
+      const weights = weightsSchema.safeParse(account.preferences)
+      return { ...(account.id ? {id:account.id} : {}), email: account.email ?? null, preferences: weights.success && Object.values(weights.data).some(Boolean) ? weights.data : null }
     } catch (error) {
-      if (error instanceof ServiceError && error.status === 401) return null
+      if (!userId && error instanceof ServiceError && error.status === 401) return null
       throw error
     }
   }
-  async savePreferences(weights: CategoryWeights) {
+  async savePreferences(weights: CategoryWeights, userId?: string) {
     const parsed = weightsSchema.safeParse(weights)
     if (!parsed.success || !Object.values(parsed.data).some(Boolean)) {
       throw new ServiceError('Set at least one priority above zero.', 400)
     }
     await this.client.request('/account', z.object({ saved: z.literal(true) }), {
-      method: 'PATCH', body: JSON.stringify(parsed.data),
+      method: 'PATCH', body: JSON.stringify(parsed.data), requiresAuth: true, authenticatedUserId: userId,
     })
   }
-  async signIn(email: string) {
-    const result = await this.client.request('/auth', z.object({ message: z.string() }), {
-      method: 'POST', body: JSON.stringify({ email }),
-    })
-    return result.message
+  async authOperation(input: unknown) {
+    return this.client.request('/auth', z.object({
+      destination: z.string().optional(), message: z.string().optional(), redirect: z.url().optional(),
+    }), {method: 'POST', body: JSON.stringify(input)})
   }
   async signOut() {
     await this.client.request('/auth', z.object({ signedOut: z.literal(true) }), { method: 'DELETE' })
@@ -237,15 +279,38 @@ export class ApiAuthAdapter implements AuthAdapter {
 
 export class ApiSavedAdapter implements SavedAdapter {
   constructor(private readonly client: ApiClient) {}
-  async list(signal?: AbortSignal) {
+  async list(signal?: AbortSignal, userId?: string) {
+    return (await this.listResearch(signal, userId)).ids
+  }
+
+  async listResearch(signal?: AbortSignal, userId?: string) {
     const result = await this.client.request('/saved', z.object({
       buildings: z.array(z.object({ building_id: id })),
-    }), { signal })
-    return [...new Set(result.buildings.map(row => row.building_id))]
+      comparisons: z.array(z.object({ id, name: z.string(), building_ids: z.array(id) })).default([]),
+    }), { signal, requiresAuth: true, authenticatedUserId: userId })
+    const comparisons: SavedComparison[] = result.comparisons.map(row => ({
+      id: row.id, name: row.name, buildingIds: row.building_ids,
+    }))
+    return { ids: [...new Set(result.buildings.map(row => row.building_id))], comparisons }
   }
-  async set(id: string, saved: boolean) {
+
+  async saveComparison(ids: string[], userId: string, operation: string = crypto.randomUUID()) {
+    await this.client.request('/saved', z.object({ saved: z.literal(true) }), {
+      method: 'POST', requiresAuth: true, authenticatedUserId: userId,
+      body: JSON.stringify({ kind: 'comparison', ids, operation }),
+    })
+  }
+
+  async removeComparison(id: string, userId: string) {
+    await this.client.request('/saved', z.object({ deleted: z.literal(true) }), {
+      method: 'DELETE', requiresAuth: true, authenticatedUserId: userId,
+      body: JSON.stringify({ kind: 'comparison', id }),
+    })
+  }
+
+  async set(id: string, saved: boolean, userId?: string) {
     await this.client.request<{ saved: true } | { deleted: true }>('/saved', saved ? z.object({ saved: z.literal(true) }) : z.object({ deleted: z.literal(true) }), {
-      method: saved ? 'POST' : 'DELETE',
+      method: saved ? 'POST' : 'DELETE', requiresAuth: true, authenticatedUserId: userId,
       body: JSON.stringify(saved ? { kind: 'building', ids: [id] } : { kind: 'building', id }),
     })
   }

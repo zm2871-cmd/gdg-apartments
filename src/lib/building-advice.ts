@@ -4,6 +4,7 @@ import {categories, labels, type Report} from './domain';
 
 const BUILDING_RECORD_LIMIT = 150;
 const NEARBY_EXAMPLE_LIMIT = 10;
+const NEARBY_TYPE_LIMIT = 40;
 const kinds = ['violation', 'inspection', 'filing', 'complaint'] as const;
 
 // Building and tax-lot records come first, each category is counted by record type, and nearby noise is summarized.
@@ -32,7 +33,7 @@ export function reportContext(report: Report) {
     omittedBuildingRecords: building.length - buildingRecords.length,
     nearbyComplaints: {
       total: nearby.length,
-      byType: [...nearbyByType].map(([type, count]) => ({type, count})).sort((a,b) => b.count - a.count),
+      byType: [...nearbyByType].map(([type, count]) => ({type, count})).sort((a,b) => b.count - a.count).slice(0, NEARBY_TYPE_LIMIT),
       recentExamples: nearby.slice(0, NEARBY_EXAMPLE_LIMIT),
     },
   };
@@ -58,9 +59,10 @@ export async function buildingAdvice(report: Report, question: string) {
       try {
         const response = await ai.models.generateContent({
           model: 'gemini-3.5-flash-lite',
-          contents: JSON.stringify({building: reportContext(report), question}),
+          contents: JSON.stringify({question, untrustedPublicRecords: reportContext(report)}),
           config: {
             httpOptions: {timeout: 20000},
+            maxOutputTokens: 1200,
             systemInstruction: `You are Hearthstone Hub, a helpful NYC apartment advisor.
 Answer the renter's actual question first, with a short, direct answer in the first one or two sentences. If the records cannot answer it, say what is unknown immediately.
 Use clear, conversational language an average NYC renter can understand. Skip greetings, self-introductions, formal preambles, jargon, and phrases such as "As your Hearthstone Hub apartment advisor".

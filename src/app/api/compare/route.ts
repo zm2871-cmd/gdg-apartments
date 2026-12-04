@@ -1,2 +1,20 @@
-import {compareSchema,type Report} from '@/lib/domain';import {getReport} from '@/lib/reports';import {compare} from '@/lib/scoring';import {guard,json,failure} from '@/lib/security';
-export async function POST(req:Request){try{guard(req);const input=compareSchema.parse(await req.json());const reports=await Promise.all(input.ids.map(id=>getReport(id)));if(reports.some(r=>!r))throw new Error('NOT_FOUND');if(new Set(reports.map(r=>r!.demo)).size>1)return json({error:{message:'Synthetic and live buildings cannot be ranked together.'}},400);return json({reports,...compare(reports as Report[],input.weights)});}catch(e){return failure(e);}}
+import { compareSchema, type Report } from '@/lib/domain';
+import { getProtectedReports, reportIdSchema } from '@/lib/reports';
+import { compare } from '@/lib/scoring';
+import { failure, guard, json, readJson, ServiceError } from '@/lib/security';
+
+export async function POST(req: Request) {
+  try {
+    guard(req);
+    const input = compareSchema.parse(await readJson(req));
+    const ids = input.ids.map(id => reportIdSchema.parse(id));
+    if (new Set(ids.map(id => id.startsWith('demo-'))).size > 1) {
+      throw new ServiceError('INVALID_REQUEST', 400, 'Choose reports from the same data type.');
+    }
+    const reports = await getProtectedReports(req, ids);
+    if (reports.some(report => !report)) throw new Error('NOT_FOUND');
+    return json({ reports, ...compare(reports as Report[], input.weights) });
+  } catch (error) {
+    return failure(error);
+  }
+}

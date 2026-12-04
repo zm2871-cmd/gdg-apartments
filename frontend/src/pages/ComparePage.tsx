@@ -1,33 +1,72 @@
 import { useState, type CSSProperties } from 'react'
 import { GitCompareArrows, Plus, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useRequest } from '../app/useRequest'
+import { useAuth } from '../app/AuthContext'
 import { useWorkspace } from '../app/workspace'
 import { AddressSearch } from '../components/AddressSearch'
+import SaveAccess from '../components/SaveAccess'
 import { RatingEditor } from '../components/RatingEditor'
+import { DiscoveryPriorityReminder, RecentDiscoveryRating } from '../components/DiscoveryPriorityReminder'
 import { EmptyState, ErrorPanel, GradeBadge, ReportLink, Skeleton } from '../components/ui'
 import { categories, categoryLabels, formatDate, locality, type Building, type BuildingComparison, type BuildingReport } from '../domain'
 import { samplePreviews } from '../services/mock'
+import { defaultPreferences } from '../services/preferences'
+import { rankShortlist } from '../../../src/lib/scoring'
 
 const sampleIds = samplePreviews.map(({ building }) => building.id)
 
 export default function ComparePage() {
-  const { housing, session, sessionLoading, savedIds, savedLoading, compareIds, setCompareIds, preferences } = useWorkspace()
-  const accountMode = housing.mode === 'api'
-  const selectedIds = accountMode ? compareIds.filter(id => savedIds.includes(id)) : compareIds
-  const ready = !accountMode || (!sessionLoading && !savedLoading && !!session?.preferences)
+  const { housing, cloudSaved, savedIds, savedLoading, savedError, retrySaved, compareIds, setCompareIds, preferences } = useWorkspace()
+  const { user, loading } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const linkedIds = housing.mode === 'api' ? params.get('ids')?.split(',') : undefined
+  const linkedSelection = linkedIds && linkedIds.length <= 3 && linkedIds.every(id => /^nyc-[a-f0-9]{24}$/.test(id))
+    ? [...new Set(linkedIds)] : undefined
+  const accountMode = housing.mode === 'api' && !!user
+  const selectedIds = linkedSelection ?? compareIds
+  const ready = !loading
+  const [saveAccess, setSaveAccess] = useState(false)
   const [replace, setReplace] = useState<string>()
   const [error, setError] = useState('')
+  const [saveNotice, setSaveNotice] = useState('')
+  const [savingComparison, setSavingComparison] = useState(false)
+
+  async function saveComparison() {
+    if (!cloudSaved || savingComparison) return
+    if (!user) {setSaveAccess(true); return}
+    setSavingComparison(true)
+    setSaveNotice('')
+    setError('')
+    try {
+      await cloudSaved.saveComparison(selectedIds, user.id)
+      retrySaved()
+      setSaveNotice('Comparison saved.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not save this comparison.')
+    } finally {
+      setSavingComparison(false)
+    }
+  }
+  const inputPreferences = housing.mode === 'api' ? defaultPreferences(housing.scoring) : preferences
   const { state, retry } = useRequest<BuildingComparison | BuildingReport>(
-    signal => selectedIds.length === 1 ? housing.getBuildingReport(selectedIds[0], signal) : housing.compareBuildings(selectedIds, preferences, signal),
-    JSON.stringify([selectedIds, preferences]), ready && selectedIds.length > 0,
+    signal => selectedIds.length === 1 ? housing.getBuildingReport(selectedIds[0], signal) : housing.compareBuildings(selectedIds, inputPreferences, signal),
+    JSON.stringify([selectedIds, inputPreferences]), ready && selectedIds.length > 0,
   )
   const { state: savedState, retry: retrySavedReports } = useRequest(
     signal => Promise.allSettled(savedIds.map(id => housing.getBuildingReport(id, signal))),
     JSON.stringify(savedIds), accountMode && ready && savedIds.length > 0,
   )
   const result = state.status === 'success' ? state.data : undefined
-  const comparison = result && 'reports' in result ? result : undefined
+  const original = result && 'reports' in result ? result : undefined
+  const comparison = original?.details && original.method === 'relative_shortlist' ? (() => {
+    const ranked = rankShortlist(original.reports.map(report => report.building.id), original.details.categories.map(detail => ({
+      ...detail, close: detail.close ?? false, values: detail.values.map(value => ({
+        id: value.id, burden: value.burden, evidenceIds: value.evidenceIds,
+      })),
+    })), preferences.weights)
+    return {...original, details: ranked.details, weighted: ranked.ranked, recommendedId: ranked.recommendedBuildingId}
+  })() : original
   const reports = comparison?.reports ?? (result && 'building' in result ? [result] : [])
   const shortlistDetails = comparison?.method === 'relative_shortlist' && reports.length > 1 ? comparison.details ?? undefined : undefined
   const canAdd = selectedIds.length < 3 || !!replace
@@ -35,50 +74,59 @@ export default function ComparePage() {
 
   function update(ids: string[]) {
     setError('')
-    try { setCompareIds(ids); setReplace(undefined) }
-    catch (error) { setError(error instanceof Error ? error.message : 'Could not update your shortlist.') }
+    try {
+      setCompareIds(ids)
+      setReplace(undefined)
+      setSaveNotice('')
+      if (params.has('ids')) {
+        const next = new URLSearchParams(params)
+        next.delete('ids')
+        setParams(next, { replace: true })
+      }
+    } catch (error) { setError(error instanceof Error ? error.message : 'Could not update your shortlist.') }
   }
 
   async function add(building: Building, signal: AbortSignal) {
     const resolved = await housing.resolveBuilding(building, signal)
     signal.throwIfAborted()
     if (selectedIds.includes(resolved.id)) throw new Error('That building is already in your comparison.')
-    setCompareIds(replace ? selectedIds.map(id => id === replace ? resolved.id : id) : [...selectedIds, resolved.id])
-    setReplace(undefined)
+    update(replace ? selectedIds.map(id => id === replace ? resolved.id : id) : [...selectedIds, resolved.id])
   }
 
-  if (accountMode && (sessionLoading || savedLoading)) return <div className="container page"><Skeleton variant="rows" label="Loading your shortlist" /></div>
-  if (accountMode && !session) return <div className="container page"><EmptyState title="Sign in to compare saved buildings"
-    action={<Link className="button primary" to="/account">Go to account</Link>}>Your priorities and saved buildings belong to your account.</EmptyState></div>
-  if (accountMode && !session?.preferences) return <div className="container page"><EmptyState title="Choose your priorities first"
-    action={<Link className="button primary" to="/account">Set your priorities</Link>}>Tell us which building issues matter most to you before comparing your shortlist.</EmptyState></div>
+  if (loading) return <div className="container page"><Skeleton variant="rows" label="Loading your shortlist" /></div>
 
   return <div className="container page">
     <div className="page-heading"><p className="eyebrow"><GitCompareArrows size={15} /> Your shortlist</p>
-      <h1>{accountMode ? 'Compare saved buildings' : 'Compare buildings'}</h1><p>Review the available records for two or three buildings side by side.</p></div>
+      <h1>Compare buildings</h1><p>Review the available records for two or three buildings side by side.</p></div>
+    <DiscoveryPriorityReminder context="comparison" />
     <RatingEditor />
     {error && <ErrorPanel message={error} />}
+    {cloudSaved && comparison && reports.every(report => !report.building.sample) && <div className="action-row">
+      <button type="button" className="button secondary" disabled={savingComparison} aria-busy={savingComparison}
+        onClick={() => void saveComparison()}>{savingComparison ? 'Saving…' : 'Save comparison'}</button>
+      {saveNotice && <p role="status">{saveNotice}</p>}
+    </div>}
+    {saveAccess && <SaveAccess target={{kind:'comparison', ids:selectedIds}} close={() => setSaveAccess(false)} />}
     {canAdd && <section className="panel compare-picker" aria-labelledby="compare-picker-title">
       <div className="panel-heading"><h2 id="compare-picker-title">{replace ? 'Replace ' + (replacement?.building.address ?? 'building') : 'Add a building'}</h2>
         {replace ? <button className="button secondary small" onClick={() => setReplace(undefined)}>Cancel replacement</button> : <span>{selectedIds.length} of 3 selected</span>}
       </div>
-      {accountMode ? savedIds.length === 0 ? <p>Save buildings from their reports first. <Link to="/search">Search buildings</Link>.</p>
-        : savedState.status === 'loading' ? <Skeleton variant="rows" label="Loading saved buildings" count={1} />
+      {accountMode && savedIds.length > 0 && (savedState.status === 'loading' ? <Skeleton variant="rows" label="Loading saved buildings" count={1} />
           : savedState.status === 'error' ? <ErrorPanel message={savedState.error.message} retry={retrySavedReports} />
             : <div className="action-row">{savedState.data.flatMap(item => item.status === 'fulfilled' ? [item.value] : [])
               .filter(report => !selectedIds.includes(report.building.id))
               .map(report => <button key={report.building.id} className="button secondary small" onClick={() =>
                 update(replace ? selectedIds.map(id => id === replace ? report.building.id : id) : [...selectedIds, report.building.id])}>
                 {report.building.address}</button>)}
-              <Link className="button secondary small" to="/saved">Manage saved buildings</Link></div>
-        : <><AddressSearch key={replace ?? 'add'} label={replace ? 'Replacement address' : 'Address to compare'} button={replace ? 'Replace' : 'Add building'} onChoose={add} />
-          <p className="muted">Choose an address from the suggestions or add a building from <Link to="/saved">Saved</Link>.</p></>}
+              <Link className="button secondary small" to="/saved">Manage saved buildings</Link></div>)}
+        {savedError && <ErrorPanel message={savedError} retry={retrySaved} />}
+        <><AddressSearch key={replace ?? 'add'} label={replace ? 'Replacement address' : 'Address to compare'} button={replace ? 'Replace' : 'Add building'} onChoose={add} />
+          <p className="muted">Choose an address from the suggestions or add a building from <Link to="/saved">Saved</Link>.</p></>
     </section>}
-    {accountMode && compareIds.length !== selectedIds.length && <p className="compare-notice">Only buildings saved to your account can appear in this ranking.</p>}
     {selectedIds.length === 0 ? <EmptyState title="Your comparison is empty"
       action={housing.mode === 'mock' ? <button className="button primary" onClick={() => update(sampleIds)}><Plus size={16} /> Compare two sample buildings</button> : undefined}>
-      {accountMode ? 'Choose two saved buildings above to compare their reports.' : 'Add at least two buildings to compare their reports.'}
-    </EmptyState> : state.status === 'loading' ? <Skeleton variant="compare" label="Loading building comparison" count={compareIds.length} /> :
+      Add at least two buildings to compare their reports.
+    </EmptyState> : state.status === 'loading' ? <Skeleton variant="compare" label="Loading building comparison" count={selectedIds.length} /> :
       state.status === 'error' ? <><ErrorPanel message={state.error.message} retry={retry} /><div className="action-row">
         <button className="button secondary" onClick={() => update([])}>Clear selection</button>
       </div></> : <>
@@ -130,6 +178,7 @@ export default function ComparePage() {
             <div className="compare-building-header">
               <span className="eyebrow">{report.building.sample ? 'Sample building' : report.building.borough}</span>
               <h2>{report.building.address}</h2><p className="muted">{locality(report.building)}</p>
+              <RecentDiscoveryRating reportId={report.building.id} mock={housing.mode === 'mock'} />
               <ReportLink id={report.building.id} />
             </div>
             <dl className="comparison-values">
