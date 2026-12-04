@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { ArrowUpRight, ChevronRight, Clock3, House, Info, MapPin } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Clock3, Info, MapPin } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useRequest } from '../app/useRequest'
 import { useWorkspace } from '../app/workspace'
@@ -10,6 +10,7 @@ import { BuildingActions, EmptyState, ErrorPanel, Skeleton } from '../components
 import { formatDate, locality, type BuildingReport } from '../domain'
 import { ReportLoading } from '../components/ReportLoading'
 import { InteriorGallery } from '../components/InteriorGallery'
+import { AtAGlance } from '../components/AtAGlance'
 import { BuildingImagery } from '../components/BuildingImagery'
 import { ServiceError } from '../services/contracts'
 
@@ -31,7 +32,7 @@ export default function BuildingReportPage() {
 
 function Report({ report }: { report: BuildingReport }) {
   const { assistant } = useWorkspace()
-  const { building, checkedAt, summary, grades, issues, coverage, changes, questions, nearby } = report
+  const { building, checkedAt, grades, issues, coverage, changes, questions, nearby } = report
   return <div className="container report-page">
     <nav aria-label="Breadcrumb" className="breadcrumbs">
       <Link to="/search">Search results</Link><ChevronRight size={13} /><span>{building.borough}</span>
@@ -50,10 +51,7 @@ function Report({ report }: { report: BuildingReport }) {
       </div>
       <BuildingActions building={building} />
     </div>
-    <section className="panel glance" aria-labelledby="glance-title">
-      <span className="glance-icon"><House size={19} /></span>
-      <div><h2 id="glance-title">At a glance</h2><p>{summary || (summary === '' ? 'No summary available.' : 'No summary available.')}</p></div>
-    </section>
+    <AtAGlance report={report} />
     <div className="report-grid">
       <section className="panel grades-panel" aria-labelledby="grades-title">
         <div className="panel-heading"><h2 id="grades-title">Building grades</h2>
