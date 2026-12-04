@@ -1,9 +1,10 @@
 import {
   categories, type Building, type BuildingReport, type Grade, type GradeCategory, type Issue,
-  type Letter, type RatingPreferences, type ScoringOptions, type Source,
+  type Letter, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdvice, type ShortlistAdviceInput,
 } from '../domain'
 import { ServiceError, type HousingDataProvider } from './contracts'
 import { validatePreferences } from './preferences'
+import { shortlistRequest } from './shortlist'
 
 const checkedAt = '2026-10-29T12:00:00Z'
 const source = (id: string, label: string): Source => ({ id, label, updatedAt: checkedAt })
@@ -144,7 +145,36 @@ function reportFor(id: string) {
   return report
 }
 
+const sampleReasons: Record<string, string[]> = {
+  'example-street': ['The fictional heat records include one reported outage.', 'Sample records show pest inspection concerns and nearby noise complaints.'],
+  'sample-avenue': ['Sample records include a pending stairwell repair.', 'Bedbug filing coverage is unavailable in this example.'],
+  'demo-place': ['The fictional heat records include four reported outages.', 'Pest inspection coverage is unavailable in this example.'],
+}
+
 export class MockHousingDataProvider implements HousingDataProvider {
+  async explainShortlist(input: ShortlistAdviceInput, signal?: AbortSignal): Promise<ShortlistAdvice> {
+    signal?.throwIfAborted()
+    const {rankedIds} = shortlistRequest(input, this.scoring)
+    if (!input.comparison.reports.every(report => report.building.sample)) throw new ServiceError('Choose sample buildings.', 400)
+    rankedIds.forEach(reportFor)
+    await abortableDelay(signal)
+    const values = rankedIds.map(id => input.comparison.weighted.find(row => row.id === id)!.value)
+    const status = values.some(value => value === null) ? 'insufficient_evidence'
+      : values[0] === values[1] ? 'tied' : 'ranked'
+    return {
+      mode: 'example', status, rankedIds,
+      summary: status === 'ranked'
+        ? 'This fictional example follows the sample scores and your selected priorities. It is not a real-building recommendation.'
+        : 'These fictional sample scores do not establish a clear overall pick. Review the sample records and missing coverage.',
+      buildings: rankedIds.map((id, index) => ({id,
+        fit: status !== 'ranked' ? 'ok' : values[index] === values[0] ? 'great' : 'ok', reasons: [...sampleReasons[id]],
+      })),
+      watchOuts: ['Nearby noise describes the surrounding block, not conditions inside an apartment.'],
+      dataGaps: input.comparison.missingCategories.length ? ['Some sample categories are missing and do not influence the comparison.'] : [],
+      checkedAt: input.comparison.reports.map(report => report.checkedAt).sort()[0],
+    }
+  }
+
   readonly mode = 'mock' as const
   readonly scoring: ScoringOptions = {
     defaults: { maintenance: 3, heat: 3, pests: 3, bedbugs: 3, noise: 3 },

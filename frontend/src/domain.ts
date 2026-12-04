@@ -134,3 +134,20 @@ export function locality(building: Building) {
 export function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))
 }
+
+
+export type ShortlistAdvice = {
+  mode: 'ai' | 'fallback' | 'example'
+  status: 'ranked' | 'tied' | 'insufficient_evidence'
+  rankedIds: string[]
+  summary: string
+  buildings: { id: string; fit: 'great' | 'ok' | 'poor' | null; reasons: string[] }[]
+  watchOuts: string[]
+  dataGaps: string[]
+  checkedAt: string
+}
+export type ShortlistAdviceInput = {
+  comparison: BuildingComparison
+  preferences?: RatingPreferences
+  situation?: string
+}

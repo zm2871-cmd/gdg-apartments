@@ -1,5 +1,5 @@
 import type {
-  AssistantMessage, Building, BuildingComparison, BuildingReport, CategoryWeights, RatingPreferences, ScoringOptions,
+  AssistantMessage, Building, BuildingComparison, BuildingReport, CategoryWeights, RatingPreferences, ScoringOptions, ShortlistAdvice, ShortlistAdviceInput,
 } from '../domain'
 
 export type AuthSession = { email: string; preferences: CategoryWeights | null }
@@ -10,6 +10,7 @@ export interface ScoringService {
 }
 export interface HousingDataProvider extends ScoringService {
   readonly mode: 'mock' | 'api'
+  explainShortlist?(input: ShortlistAdviceInput, signal?: AbortSignal): Promise<ShortlistAdvice>
   getBuildingSummary?(id: string, signal?: AbortSignal): Promise<{summary: string; fallback: boolean; checkedAt: string}>
   searchBuildings(query: string, signal?: AbortSignal): Promise<Building[]>
   resolveBuilding(building: Building, signal?: AbortSignal): Promise<Building>
