@@ -13,7 +13,7 @@ export default defineConfig({
   testDir: './tests',
   use: { ...devices['Desktop Chrome'], screenshot: 'only-on-failure' },
   projects: [
-    { name: 'public', testMatch: /(?:workspace|auth-missing|assistant|priorities|shortlist-ranking|discovery|showcase|presentation|summary)\.spec\.ts/, use: { baseURL: publicURL } },
+    { name: 'public', testMatch: /(?:workspace|auth-missing|assistant|priorities|shortlist-ranking|discovery|showcase|presentation|summary|landlord)\.spec\.ts/, use: { baseURL: publicURL } },
     { name: 'auth', testMatch: '**/auth.spec.ts', use: { baseURL: authURL } },
   ],
   webServer: [

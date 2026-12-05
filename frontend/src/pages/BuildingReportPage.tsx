@@ -13,6 +13,7 @@ import { ReportLoading } from '../components/ReportLoading'
 import { InteriorGallery } from '../components/InteriorGallery'
 import { AtAGlance } from '../components/AtAGlance'
 import { BuildingImagery } from '../components/BuildingImagery'
+import { LandlordQuestions } from '../components/LandlordQuestions'
 import { ServiceError } from '../services/contracts'
 
 const NeighborhoodMap = lazy(() => import('../components/NeighborhoodMap'))
@@ -33,7 +34,7 @@ export default function BuildingReportPage() {
 
 function Report({ report }: { report: BuildingReport }) {
   const { assistant, housing } = useWorkspace()
-  const { building, checkedAt, grades, issues, coverage, changes, questions, nearby } = report
+  const { building, checkedAt, grades, issues, coverage, changes, nearby } = report
   return <div className="container report-page">
     <nav aria-label="Breadcrumb" className="breadcrumbs">
       <Link to="/search">Search results</Link><ChevronRight size={13} /><span>{building.borough}</span>
@@ -79,12 +80,7 @@ function Report({ report }: { report: BuildingReport }) {
       </aside>
       <div className="report-timeline">
         <RecentIssues issues={issues} sample={building.sample} />
-        <section className="panel landlord" aria-labelledby="landlord-title">
-          <div className="panel-heading"><h2 id="landlord-title">Questions to ask the landlord</h2>
-            {building.sample && <span>Sample questions</span>}</div>
-          {questions?.length ? <ol>{questions.map(question => <li key={question}>{question}</li>)}</ol>
-            : <p className="muted">No suggested questions yet.</p>}
-        </section>
+        <LandlordQuestions report={report} />
       </div>
     </div>
     <div className="report-notes">
