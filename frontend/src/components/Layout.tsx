@@ -63,9 +63,9 @@ export function Layout() {
         </div>}
       </div>
     </header>
-    {!map && housing.mode === 'mock' && <div className="demo-banner"><div className="container">
+    {!map && housing.mode === 'mock' && <section className="demo-banner" aria-label="Demonstration notice"><div className="container">
       <strong>Demonstration.</strong> Search, Map, and Compare use sample reports in this environment.
-    </div></div>}
+    </div></section>}
     <main id="main" className={map ? 'map-main' : undefined} tabIndex={-1}><Outlet />{!map && notice}</main>
     {!map && <footer className="site-footer"><Skyline className="footer-skyline" /><div className="container footer-inner">
       <Brand /><Link to="/how-it-works" className="text-link">Sources and limitations <ChevronRight size={16} /></Link>

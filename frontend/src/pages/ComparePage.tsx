@@ -120,7 +120,7 @@ export default function ComparePage() {
                 {report.building.address}</button>)}
               <Link className="button secondary small" to="/saved">Manage saved buildings</Link></div>)}
         {savedError && <ErrorPanel message={savedError} retry={retrySaved} />}
-        <><AddressSearch key={replace ?? 'add'} label={replace ? 'Replacement address' : 'Address to compare'} button={replace ? 'Replace' : 'Add building'} onChoose={add} />
+        <><AddressSearch key={replace ?? 'add'} label={replace ? 'Replacement address' : 'Address to compare'} button={replace ? 'Replace' : 'Add building'} placeholder="NYC address" onChoose={add} />
           <p className="muted">Choose an address from the suggestions or add a building from <Link to="/saved">Saved</Link>.</p></>
     </section>}
     {selectedIds.length === 0 ? <EmptyState title="Your comparison is empty"

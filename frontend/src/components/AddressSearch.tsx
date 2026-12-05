@@ -3,13 +3,14 @@ import { ArrowRight, MapPin, Search } from 'lucide-react'
 import { useWorkspace } from '../app/workspace'
 import type { Building } from '../domain'
 
-export function AddressSearch({ initial = '', label = 'NYC address', button = 'Search', onSearch, onChoose, compact = false }: {
+export function AddressSearch({ initial = '', label = 'NYC address', button = 'Search', placeholder, onSearch, onChoose, compact = false }: {
   initial?: string
   label?: string
   button?: string
   onSearch?: (query: string) => void
   onChoose: (building: Building, signal: AbortSignal) => void | Promise<void>
   compact?: boolean
+  placeholder?: string
 }) {
   const { housing } = useWorkspace()
   const [query, setQuery] = useState(initial)
@@ -105,7 +106,7 @@ export function AddressSearch({ initial = '', label = 'NYC address', button = 'S
       <input ref={input} aria-label={label} role="combobox" aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? id + '-suggestions' : undefined}
         aria-activedescendant={expanded && suggestions[active] ? id + '-option-' + active : undefined}
-        autoComplete="off" maxLength={120} placeholder={compact ? 'Search another NYC address' : 'Search an NYC address...'}
+        autoComplete="off" maxLength={120} placeholder={placeholder ?? (compact ? 'Search another NYC address' : 'Search an NYC address...')}
         value={query} onFocus={() => setOpen(true)} onKeyDown={handleKey}
         onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); setError('') }} />
       <button className="button primary" disabled={choosing} aria-busy={choosing} type="submit" aria-label={button}>

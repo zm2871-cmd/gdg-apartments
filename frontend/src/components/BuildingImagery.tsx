@@ -15,16 +15,18 @@ export function BuildingImagery({ building }: { building: Building }) {
     key, location: `${position.lat},${position.lng}`, source: 'outdoor', radius: '25',
   }) : undefined
 
+  // Nothing to show for sample addresses or buildings without a location, so leave the box out.
+  if (building.sample || !streetView) return null
+
   return <section className="panel building-imagery" aria-labelledby="imagery-title">
     <h2 id="imagery-title">Street-level view</h2>
-    {building.sample ? <p className="muted">No Street View for sample addresses.</p> : <>
+    <>
       {showStreetView && embed && !failed ? <iframe className="street-view-frame" title={'Street View near ' + building.address}
         src={embed} loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onError={() => setFailed(true)} />
         : <div className="imagery-placeholder"><Camera size={26} aria-hidden="true" /><p>{failed ? 'Could not load Street View.' : 'See the street near this building.'}</p></div>}
       {embed && !showStreetView && <button className="button secondary" onClick={() => setShowStreetView(true)}>Load Street View</button>}
-      {streetView ? <a className="text-link" href={streetView} target="_blank" rel="noopener noreferrer">Open Street View <ExternalLink size={14} /></a>
-        : <p className="muted">Street View unavailable: missing location.</p>}
+      <a className="text-link" href={streetView} target="_blank" rel="noopener noreferrer">Open Street View <ExternalLink size={14} /></a>
       <p className="imagery-note">Street View may show a nearby location or older images. Check the address. It does not show interiors.</p>
-    </>}
+    </>
   </section>
 }

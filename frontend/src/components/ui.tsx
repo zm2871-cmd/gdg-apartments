@@ -29,8 +29,8 @@ export function ErrorPanel({ message, retry, title = 'Something went wrong' }: {
   </div>
 }
 
-export function EmptyState({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
-  return <section className="panel empty-state"><h2>{title}</h2><p>{children}</p>{action}</section>
+export function EmptyState({ title, children, action, heading: Heading = 'h2' }: { title: string; children: ReactNode; action?: ReactNode; heading?: 'h1' | 'h2' }) {
+  return <section className="panel empty-state"><Heading>{title}</Heading><p>{children}</p>{action}</section>
 }
 
 export function BuildingActions({ building, compact = false }: { building: Building; compact?: boolean }) {
