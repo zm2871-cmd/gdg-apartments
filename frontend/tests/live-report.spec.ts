@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 
 // A live (non-sample) report shaped like real API data: raw city text and a failed noise source.
-test('live report shows readable records, says when noise data failed and hides the empty change box', async ({page}) => {
+test('live report shows readable building records first, says when noise data failed and hides the empty change box', async ({page}) => {
   const id = 'nyc-123456789012345678901234'
   await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}))
   await page.route('**/api/ai/summary', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
@@ -10,7 +10,9 @@ test('live report shows readable records, says when noise data failed and hides 
     checkedAt: '2026-11-01', demo: false,
     scores: [{category: 'maintenance', grade: null, count: 1, explanation: 'Not graded yet: there is no citywide comparison. Compare buildings to see how this one ranks.'}],
     records: [{id: 'v1', source: 'HPD violations', category: 'maintenance', kind: 'violation', scope: 'building', date: '2026-10-01',
-      status: 'Open', description: '§ 27-2005 ADM CODE REPAIR THE ROOF SO THAT IT WILL NOT LEAK', url: 'https://data.cityofnewyork.us/'}],
+      status: 'Open', description: '§ 27-2005 ADM CODE REPAIR THE ROOF SO THAT IT WILL NOT LEAK', url: 'https://data.cityofnewyork.us/'},
+    {id: 'n1', source: 'NYC 311 requests', category: 'noise', kind: 'complaint', scope: 'nearby', date: '2026-10-20',
+      status: 'Closed', description: 'Noise - Street/Sidewalk — Loud Music/Party', url: 'https://data.cityofnewyork.us/'}],
     coverage: [
       {source: 'HPD violations', status: 'ok', checkedAt: '2026-11-01', count: 1},
       {source: 'NYC 311 nearby noise', status: 'error', checkedAt: '2026-11-01', count: 0, message: 'Source request failed'},
@@ -34,6 +36,14 @@ test('live report shows readable records, says when noise data failed and hides 
   const records = page.getByRole('region', {name: 'Recent issue records'})
   await expect(records.getByRole('heading', {name: 'Repair the roof so that it will not leak'})).toBeVisible()
   await expect(records).not.toContainText('ADM CODE')
+  // Nearby street noise stays out of the building's own list until asked for.
+  await expect(records.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByText('1 recorded building issue')).toBeVisible()
+  await page.getByRole('button', {name: 'Show 1 nearby complaint'}).click()
+  await expect(records.getByRole('listitem')).toHaveCount(2)
+  await expect(records.getByText('311 complaint · nearby')).toBeVisible()
+  await page.getByRole('button', {name: 'Hide 1 nearby complaint'}).click()
+  await expect(records.getByRole('listitem')).toHaveCount(1)
   await expect(page.getByText('Nearby noise data is unavailable right now. Try again later.')).toBeVisible()
   await expect(page.getByText('No mapped issues for this filter.')).toHaveCount(0)
   await expect(page.getByRole('heading', {name: 'What changed?'})).toHaveCount(0)
