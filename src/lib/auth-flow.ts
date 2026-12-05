@@ -32,10 +32,19 @@ export const intentSchema = z.object({
 });
 export type SaveIntent = z.infer<typeof intentSchema>;
 
-export const minPasswordLength = 12;
+export const minPasswordLength = 8;
 export const maxPasswordBytes = 72;
 export const passwordBytes = (value: string) => new TextEncoder().encode(value).length;
-export const newPassword = z.string().min(minPasswordLength).max(maxPasswordBytes)
+export const passwordRequirements = [
+  { label: `At least ${minPasswordLength} characters`, test: (value: string) => [...value].length >= minPasswordLength },
+  { label: 'One uppercase letter', test: (value: string) => /[A-Z]/.test(value) },
+  { label: 'One lowercase letter', test: (value: string) => /[a-z]/.test(value) },
+  { label: 'One special character', test: (value: string) => /[!-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(value) },
+] as const;
+export const newPassword = z.string().max(maxPasswordBytes)
+  .refine(value => passwordRequirements.every(rule => rule.test(value)), {
+    message: 'Use at least 8 characters, including an uppercase letter, a lowercase letter, and a special character.',
+  })
   .refine(value => passwordBytes(value) <= maxPasswordBytes, {message: 'Use 72 bytes or fewer.'});
 const email = z.string().trim().max(254).pipe(z.email()).transform(value => value.toLowerCase());
 const captcha = z.string().min(1).max(2048).optional();

@@ -66,6 +66,13 @@ const comparisonSchema = z.object({
 
 type ApiRequestOptions = RequestInit & { requiresAuth?: boolean; authenticatedUserId?: string }
 
+export function apiResponseError(response: Response, payload: unknown, fallback: string) {
+  const parsed = z.object({ error: z.object({ message: z.string(), code: z.string().optional(), action: z.string().optional() }) }).safeParse(payload)
+  const error = parsed.data?.error
+  return new ServiceError(error?.message ?? fallback, response.status, error?.action,
+    response.headers.get('Retry-After') ?? undefined, error?.code)
+}
+
 export class ApiClient {
   private readonly base: string
   constructor(
@@ -117,11 +124,7 @@ export class ApiClient {
     const response = await this.fetchResponse(path, options)
     const payload: unknown = await response.json().catch(() => null)
     if (options.signal?.aborted) options.signal.throwIfAborted()
-    if (!response.ok) {
-      const parsed = z.object({ error: z.object({ message: z.string(), code: z.string().optional(), action: z.string().optional() }) }).safeParse(payload)
-      throw new ServiceError(parsed.success ? parsed.data.error.message : 'The service could not complete this request.', response.status,
-        parsed.success ? parsed.data.error.action : undefined, response.headers.get('Retry-After') ?? undefined)
-    }
+    if (!response.ok) throw apiResponseError(response, payload, 'The service could not complete this request.')
     const parsed = schema.safeParse(payload)
     if (!parsed.success) throw new ServiceError('Unexpected response. Try again.')
     return parsed.data

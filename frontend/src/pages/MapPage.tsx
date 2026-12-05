@@ -10,6 +10,7 @@ import { CandidatePreview } from '../components/DiscoveryResults'
 import { Dialog } from '../components/Dialog'
 import { EmptyState, ErrorPanel, Skeleton } from '../components/ui'
 import type { Building } from '../domain'
+import { ServiceError } from '../services/contracts'
 import { getDiscoveryViewport, prepareDiscoveryReport, type Bounds, type DiscoveryArea, type DiscoveryViewport, type MapViewport } from '../services/discovery'
 import { cityViewport, discoverySamples, sampleViewport, validBounds, viewportAround, visibleCandidates } from '../services/discovery-model'
 import '../styles/discovery.css'
@@ -108,7 +109,9 @@ export default function MapPage() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setResult(blank)
-          setFailure(error instanceof Error ? error.message : 'Could not load properties in view.')
+          setFailure(error instanceof ServiceError && error.status === 503
+            ? 'Property results are temporarily unavailable. You can still explore the map or select an area.'
+            : error instanceof Error ? error.message : 'Try again to load properties in this area.')
           setStatus('error')
         }
       }
@@ -266,7 +269,7 @@ export default function MapPage() {
         </div>
         <div className="map-result-scroll" ref={listPane} tabIndex={0} aria-label="Scrollable property results" role="region">
           {status === 'loading' && !candidates.length && <Skeleton variant="rows" label="Loading properties in view" count={2} />}
-          {status === 'error' && <ErrorPanel message={failure} retry={searchArea} />}
+          {status === 'error' && <ErrorPanel title="Couldn’t load properties" message={failure} retry={searchArea} />}
           {status === 'ready' && !candidates.length && <EmptyState title="No matching properties">{minimumGrade || minimumConfidence ?
             'Adjust filters to include more properties.' : 'Zoom in or select an area to see individual buildings.'}</EmptyState>}
           {candidates.length > 0 && <ul className="discovery-property-list">{candidates.map(row => {

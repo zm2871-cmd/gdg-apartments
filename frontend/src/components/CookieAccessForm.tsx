@@ -4,7 +4,8 @@ import {AuthDivider, AuthField, AuthHeading, AuthStatus, GoogleButton} from './A
 import {Link} from 'react-router-dom';
 import {useAuth} from '../app/AuthContext';
 import {ServiceError} from '../services/contracts';
-import {maxPasswordBytes, minPasswordLength, passwordBytes, safeDestination} from '../../../src/lib/auth-flow';
+import {accountRequestErrorMessage} from '../services/auth';
+import {maxPasswordBytes, minPasswordLength, newPassword as newPasswordSchema, passwordRequirements, safeDestination} from '../../../src/lib/auth-flow';
 import Turnstile, {turnstileSiteKey} from './Turnstile';
 
 export type AuthMode = 'login' | 'register' | 'verify' | 'recover' | 'update';
@@ -39,7 +40,6 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   const hasCaptcha = !!turnstileSiteKey;
   const [clock, setClock] = useState(Date.now);
   const remaining = Math.max(0, Math.ceil((resendAt - clock) / 1000));
-  const strength = !password ? 0 : password.length < minPasswordLength ? 1 : password.length < 16 ? 2 : 3;
   const credentials = mode === 'login' || mode === 'register';
   const emailVisible = mode !== 'update' && (mode !== 'verify' || !email || editingEmail);
   const descriptions: Record<AuthMode, string> = {
@@ -87,10 +87,13 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
       setStatus('Wait a minute after your last code before resending.');
       return;
     }
-    if (newPassword && action === mode && passwordBytes(password) > maxPasswordBytes) {
-      setFailedStatus(true);
-      setStatus('Use 72 bytes or fewer. Some characters use more than one byte.');
-      return;
+    if (newPassword && action === mode) {
+      const checked = newPasswordSchema.safeParse(password);
+      if (!checked.success) {
+        setFailedStatus(true);
+        setStatus(checked.error.issues[0].message);
+        return;
+      }
     }
     if (newPassword && action === mode && password !== confirmation) {
       setFailedStatus(true);
@@ -122,11 +125,9 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
       }
     } catch (error) {
       setFailedStatus(true);
-      if (action === 'resend' && error instanceof ServiceError && Number(error.retryAfter) > 0) startCountdown(Number(error.retryAfter));
+      if (action === 'resend' && error instanceof ServiceError && error.status === 429 && Number(error.retryAfter) > 0) startCountdown(Number(error.retryAfter));
       if (error instanceof ServiceError && error.status === 403 && (error.action || requestCaptcha)) setChallenge(error.action || action);
-      setStatus(error instanceof ServiceError && error.retryAfter
-        ? `Too many attempts. Try again in ${error.retryAfter} seconds.`
-        : error instanceof Error ? error.message : 'The account service is temporarily unavailable. Try again.');
+      setStatus(accountRequestErrorMessage(error));
     } finally {
       setNonce(n => n + 1);
       setCaptcha(null);
@@ -159,18 +160,19 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
         autoComplete={credentials ? 'username' : 'email'} placeholder="you@example.com" value={email} disabled={busy}
         autoFocus={mode === 'verify' || editingEmail} onChange={event => setEmail(event.target.value)} />}
       {needsPassword && <AuthField key={mode} label={mode === 'update' ? 'New password' : 'Password'} name="password" password required
-        autoComplete={newPassword ? 'new-password' : 'current-password'} placeholder={newPassword ? 'At least 12 characters' : 'Enter your password'}
+        autoComplete={newPassword ? 'new-password' : 'current-password'} placeholder={newPassword ? 'Choose a password' : 'Enter your password'}
         minLength={newPassword ? minPasswordLength : undefined} maxLength={newPassword ? maxPasswordBytes : 256}
-        aria-describedby={newPassword ? 'auth-password-strength' : undefined} value={password} disabled={busy}
+        aria-describedby={newPassword ? 'auth-password-requirements' : undefined} value={password} disabled={busy}
         trailing={mode === 'login' && <button type="button" className="auth-link" disabled={busy} onClick={() => changeMode('recover')}>Forgot password?</button>}
         onChange={event => setPassword(event.target.value)} />}
       {newPassword && <>
-        <div className="auth-strength" id="auth-password-strength">
-          <div className="auth-strength-bar" data-level={strength} aria-hidden="true">
-            {[1, 2, 3].map(level => <span key={level} className={level <= strength ? 'active' : undefined} />)}
-          </div>
-          <span className="auth-help" aria-live="polite">{['Use 12 or more characters', 'Too short · 12 characters minimum', 'Meets length requirement', 'Good length'][strength]}</span>
-        </div>
+        <ul className="auth-password-requirements" id="auth-password-requirements" aria-label="Password requirements">
+          {passwordRequirements.map(rule => {
+            const met = rule.test(password);
+            return <li key={rule.label} data-met={met}><span aria-hidden="true">{met ? '✓' : '○'}</span>
+              <span className="sr-only">{met ? 'Met: ' : 'Required: '}</span> {rule.label}</li>;
+          })}
+        </ul>
         <AuthField label="Confirm password" name="confirmation" password autoComplete="new-password" required maxLength={maxPasswordBytes}
           placeholder="Enter your password again" disabled={busy} value={confirmation}
           aria-invalid={!!confirmation && confirmation !== password && failedStatus}
