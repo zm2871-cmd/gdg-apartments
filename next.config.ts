@@ -13,7 +13,7 @@ const config: NextConfig = {
         { source: '/map', destination: hearthstoneIndex },
         { source: '/search', destination: hearthstoneIndex },
         { source: '/building/:buildingId((?!demo-[123]$)[^/]+)', destination: hearthstoneIndex },
-        { source: '/compare', missing: [{ type: 'query', key: 'ids' }], destination: hearthstoneIndex },
+        { source: '/compare', destination: hearthstoneIndex },
         { source: '/saved', destination: hearthstoneIndex },
         { source: '/account', destination: hearthstoneIndex },
         { source: '/login', destination: hearthstoneIndex },
