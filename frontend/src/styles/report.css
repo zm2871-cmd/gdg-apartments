@@ -219,6 +219,22 @@
 .timeline-controls { display: flex; gap: 9px; align-items: center; margin-top: 14px; font-size: .73rem; }
 .landlord ol { display: grid; gap: 8px; padding-left: 19px; margin-top: 13px; color: #403a36; font-size: .83rem; line-height: 1.45; }
 .landlord li::marker { color: var(--green); font-weight: 750; }
+.landlord li span { display: block; }
+.landlord li small { display: block; margin-top: 2px; color: var(--muted); font-size: .74rem; }
+.landlord .section-intro { margin-top: 4px; }
+.landlord-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.landlord-status { color: var(--muted); font-size: .78rem; }
+.print-only { display: none; }
+/* Print just the landlord questions */
+@media print {
+  html.printing-questions body * { visibility: hidden; }
+  html.printing-questions .landlord, html.printing-questions .landlord * { visibility: visible; }
+  html.printing-questions .landlord { position: absolute; inset: 0 0 auto; border: 0; box-shadow: none; padding: 0; }
+  html.printing-questions .landlord-actions { display: none; }
+  html.printing-questions .print-only { display: block; }
+  .landlord-print-address { font-weight: 700; margin-top: 6px; }
+  .landlord-print-note { margin-top: 18px; font-size: .75rem; color: #555; }
+}
 .report-notes { margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
 .coverage-panel, .assistant-panel { padding: 0 14px; }
 .coverage-panel summary, .assistant-panel summary, .rating-panel > summary { display: flex; align-items: center; gap: 8px; min-height: 45px; cursor: pointer; font-size: .83rem; font-weight: 690; }
