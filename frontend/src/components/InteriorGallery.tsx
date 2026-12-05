@@ -9,9 +9,11 @@ export function InteriorGallery({ photos = [] }: { photos?: InteriorPhoto[] }) {
   const units = [...new Set(photos.map(photo => photo.unit))]
   const matches = photos.filter(photo => photo.unit === unit)
   const photo = matches[index]
+  // Only show the gallery when a verified provider supplied photos.
+  if (!photos.length) return null
   return <section className="panel interior-gallery" aria-labelledby="interiors-title">
     <h2 id="interiors-title">Apartment interiors</h2>
-    {!photos.length ? <p className="muted">No verified interior photos available.</p> : <>
+    <>
       <label htmlFor="photo-unit">Choose a unit</label>
       <select id="photo-unit" value={unit} onChange={event => { setUnit(event.target.value); setIndex(0); setFailed(undefined) }}>
         <option value="">Select a unit</option>
@@ -29,6 +31,6 @@ export function InteriorGallery({ photos = [] }: { photos?: InteriorPhoto[] }) {
           <button className="button secondary small" aria-label="Next interior photo" disabled={index === matches.length - 1} onClick={() => setIndex(value => value + 1)}><ChevronRight size={16} /></button></div>
       </figure>}
       <p className="imagery-note">Photos match this unit but may be old. Confirm current conditions with the agent.</p>
-    </>}
+    </>
   </section>
 }
