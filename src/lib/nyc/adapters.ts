@@ -14,7 +14,7 @@ export function normalize(source:Source,r:Record<string,unknown>,identity:Identi
  return {id:`${source}:${id}`,externalId:id,source:sourceNames[source],category:c,kind,scope,date,status,severity,description,url:sourceUrl(source),positive,analysisKey:source==='requests'||source==='noise'?`${text(r,'complaint_type')}:${text(r,'descriptor')}:${text(r,'incident_address').toUpperCase()||`${Math.round(Number(r.latitude)*1000)},${Math.round(Number(r.longitude)*1000)}`}`:undefined,lat:Number(r.latitude)||undefined,lng:Number(r.longitude)||undefined};
 }
 // Nearby noise is high-volume in dense areas, so it gets a larger budget than per-building sources.
-const paging:Partial<Record<Source,{size:number;pages:number}>>={noise:{size:500,pages:4}};
+const limits:Partial<Record<Source,number>>={noise:2000};
 export interface DataSourceAdapter {sourceId:Source;fetchForBuilding(identity:Identity,signal?:AbortSignal):Promise<{records:Evidence[];coverage:Coverage}>;normalize(raw:Record<string,unknown>,identity:Identity):Evidence|null;}
 export function adapter(source:Source):DataSourceAdapter{return {sourceId:source,normalize:(r,i)=>normalize(source,r,i),async fetchForBuilding(identity,signal){const checkedAt=new Date().toISOString();const coverage:Coverage={source:sourceNames[source],status:'unmatched',checkedAt,count:0};const since=new Date();since.setUTCFullYear(since.getUTCFullYear()-3);const from=literal(since.toISOString().slice(0,19));let where='';let order=':id';
  if(source==='violations'){where=identity.hpd?`buildingid='${numeric(identity.hpd)}'`:identity.bbl?`bbl='${numeric(identity.bbl)}'`:'';if(where)where+=` AND inspectiondate >= ${from}`;order='inspectiondate DESC, violationid DESC';}
@@ -24,8 +24,10 @@ export function adapter(source:Source):DataSourceAdapter{return {sourceId:source
  if(source==='requests'&&identity.bbl){where=`created_date >= ${from} AND bbl='${numeric(identity.bbl)}' AND complaint_type in ('HEAT/HOT WATER','UNSANITARY CONDITION','Rodent','GENERAL','PLUMBING')`;order='created_date DESC, unique_key DESC';}
  if(source==='noise'){where=`created_date >= ${from} AND complaint_type in ('Noise - Residential','Noise - Commercial','Noise - Street/Sidewalk') AND within_circle(location, ${identity.lat}, ${identity.lng}, 200)`;order='created_date DESC, unique_key DESC';}
  if(!where)return {records:[],coverage:{...coverage,message:'Required official identifier unavailable.'}};
- const {size,pages}=paging[source]??{size:200,pages:3};try {const rows=[];let exhausted=false;for(let page=0;page<pages;page++){const batch=await soda(source,where,size,page*size,order,signal);rows.push(...batch);if(batch.length<size){exhausted=true;break;}}let records=rows.map(r=>normalize(source,r,identity)).filter((r):r is Evidence=>r!==null);
+ const limit=limits[source]??600;try {
+ // One request for limit+1 rows: the extra row only signals truncation, replacing up to 4 sequential page requests.
+ const rows=await soda(source,where,limit+1,order,signal);const exhausted=rows.length<=limit;let records=rows.slice(0,limit).map(r=>normalize(source,r,identity)).filter((r):r is Evidence=>r!==null);
  if(source==='bedbugs'){const periods=new Set<string>();records=records.filter(r=>{const key=r.description.split('during ')[1];if(periods.has(key))return false;periods.add(key);return true;});}
- return {records,coverage:{...coverage,status:exhausted?'ok':'truncated',count:records.length,message:exhausted?undefined:`Limited to ${size*pages} recent matching records; counts are incomplete.`}};
+ return {records,coverage:{...coverage,status:exhausted?'ok':'truncated',count:records.length,message:exhausted?undefined:`Limited to ${limit} recent matching records; counts are incomplete.`}};
  }catch{return {records:[],coverage:{...coverage,status:'error',message:'Official source unavailable. No substitute data shown.'}};}}};}
 export const adapters=(['violations','bedbugs','rodents','requests','noise'] as const).map(adapter);

@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { type Identity, type Report, identitySchema } from './domain';
 import { demoReport } from './demo';
@@ -27,9 +28,13 @@ function cacheReport(id: string, entry: CachedReport) {
   if (cache.size > 500) cache.delete(cache.keys().next().value!);
 }
 
-export async function remember(identity: Identity) {
+function rememberLocally(identity: Identity) {
   identities.set(identity.id, identity);
   if (identities.size > 1000) identities.delete(identities.keys().next().value!);
+}
+
+export async function remember(identity: Identity) {
+  rememberLocally(identity);
   const db = admin();
   if (db) {
     const { error } = await db.from('buildings').upsert({
@@ -64,8 +69,11 @@ async function cachedReport(id: string): Promise<CachedReport | undefined> {
   }
   const db = admin();
   if (db) {
-    const { data } = await db.from('buildings').select('report').eq('id', id)
+    // Identity rides along so a rebuild does not need a second round trip in getIdentity.
+    const { data } = await db.from('buildings').select('identity,report').eq('id', id)
       .abortSignal(AbortSignal.timeout(3000)).maybeSingle();
+    const identity = identitySchema.safeParse(data?.identity);
+    if (identity.success && !identities.has(id)) rememberLocally(identity.data);
     if (data?.report) {
       const expires = Date.parse(data.report.checkedAt) + ttl;
       if (Number.isFinite(expires) && expires > (memory?.expires ?? 0)) {
@@ -117,8 +125,10 @@ function syntheticReport(id: string) {
 export async function getReport(id: string, refresh = false, signal?: AbortSignal): Promise<Report | null> {
   if (id.startsWith('demo-')) return syntheticReport(id);
   const cached = await cachedReport(id);
-  if (!refresh && cached && cached.expires > Date.now()) return cached.report;
-  return reloadReport(id, cached, signal);
+  if (refresh || !cached) return reloadReport(id, cached, signal);
+  // Stale-while-revalidate: answer with the last report now and rebuild after the response, so only a building's first view waits on the city APIs.
+  if (cached.expires <= Date.now()) after(() => reloadReport(id, cached).then(() => undefined, () => undefined));
+  return cached.report;
 }
 
 export async function getProtectedReports(req: Request, ids: string[]) {
