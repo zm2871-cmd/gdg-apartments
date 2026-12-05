@@ -66,17 +66,19 @@ function Report({ report }: { report: BuildingReport }) {
       </section>
       <aside className="neighborhood-column" aria-label="Neighborhood and changes">
         <Suspense fallback={<Skeleton label="Loading neighborhood map" variant="map" count={1} />}>
-          <NeighborhoodMap building={building} markers={nearby} />
+          <NeighborhoodMap building={building} markers={nearby}
+            noiseUnavailable={grades.find(grade => grade.category === 'noise')?.coverage === 'unavailable'} />
         </Suspense>
         <BuildingImagery key={building.id} building={building} />
         <InteriorGallery key={building.id + '-photos'} photos={report.interiorPhotos} />
-        <section className="panel changes" aria-labelledby="changes-title">
+        {/* Live reports have no change history yet; hide the box instead of showing an empty one. */}
+        {changes && <section className="panel changes" aria-labelledby="changes-title">
           <h2 id="changes-title">What changed?</h2>
-          {changes?.length ? <ul>{changes.map(change => <li key={change.id}>
+          {changes.length ? <ul>{changes.map(change => <li key={change.id}>
             <span className="change-icon"><ArrowUpRight size={17} /></span>
             <div><strong>{change.title}</strong><p>{change.description}</p><small>{change.period}</small></div>
-          </li>)}</ul> : <p className="muted">{changes ? 'No changes reported.' : 'No change history available.'}</p>}
-        </section>
+          </li>)}</ul> : <p className="muted">No changes reported.</p>}
+        </section>}
       </aside>
       <div className="report-timeline">
         <RecentIssues issues={issues} sample={building.sample} />

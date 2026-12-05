@@ -9,7 +9,11 @@ const GeographicMap = lazy(() => import('./GeographicMap'))
 const starterFilters = ['noise', 'pests'] as const
 type GeographicMarker = NearbyMarker & { point: { kind: 'geographic' } & Coordinates }
 
-export default function NeighborhoodMap({ building, markers }: { building: Building; markers: NearbyMarker[] }) {
+export default function NeighborhoodMap({ building, markers, noiseUnavailable = false }: {
+  building: Building; markers: NearbyMarker[]
+  /** Nearby noise records could not be loaded, so an empty map is not the same as no noise. */
+  noiseUnavailable?: boolean
+}) {
   const [filter, setFilter] = useState<GradeCategory | 'all'>('all')
   const [selected, setSelected] = useState<string>()
   const [buildingSelected, setBuildingSelected] = useState(false)
@@ -64,7 +68,9 @@ export default function NeighborhoodMap({ building, markers }: { building: Build
         {buildingSelected && <div className="marker-detail"><strong>{building.address}</strong><p>Selected sample building</p></div>}
         {active && <div className="marker-detail"><strong>{active.title}</strong><p>{active.description}</p>
           <small><time dateTime={active.date}>{formatDate(active.date)}</time> · <SourceLabel source={active.source} /></small></div>}
-        {!filtered.length && <p className="nearby-empty muted">No mapped issues for this filter.</p>}
+        {noiseUnavailable && (filter === 'all' || filter === 'noise')
+          ? <p className="nearby-empty muted">Nearby noise data is unavailable right now{filtered.length ? '. Showing other mapped issues.' : '. Try again later.'}</p>
+          : !filtered.length && <p className="nearby-empty muted">No mapped issues for this filter.</p>}
       </div>
       {filtered.length > 0 && <details className="marker-list"><summary>Browse {filtered.length} mapped {filtered.length === 1 ? 'issue' : 'issues'}</summary>
         <ul>{filtered.map(marker => <li key={marker.id}><button aria-pressed={selected === marker.id}

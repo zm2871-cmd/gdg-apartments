@@ -72,9 +72,12 @@ export function score(records: Evidence[], eligible = false, baseline?: number[]
       count: events.length,
       percentile,
       grade: percentile === null ? null : ['A', 'B', 'C', 'D', 'F'][Math.min(4, Math.floor(percentile / 20))],
+      // Live buildings have records but no validated citywide cohort to grade against yet.
       explanation: ready
         ? 'Synthetic calibrated cohort; illustrative only.'
-        : 'Not enough data to grade. Missing records do not mean low risk.',
+        : events.length
+          ? 'Not graded yet: there is no citywide comparison. Compare buildings to see how this one ranks.'
+          : 'No records found. Missing records do not mean low risk.',
     };
   });
 }
