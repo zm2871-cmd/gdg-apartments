@@ -48,7 +48,7 @@ it.each(['ranked', 'tied', 'insufficient_evidence'] as const)('preserves %s scor
     expect(category.values.map(row => row.id)).toEqual(expected);
     for (const row of category.values) {
       const value = original.values.find(value => value.id === row.id)!;
-      expect(row).toEqual({id: row.id, burden: value.burden, grade: value.grade ?? null});
+      expect(row).toEqual({id: row.id, burden: value.burden, grade: value.grade ?? null, rankingShare: value.share ?? null});
     }
   }
   expect(JSON.stringify({reports, comparison, weights})).toBe(before);
@@ -92,4 +92,50 @@ it('keeps the situation as trimmed untrusted data and rejects synthetic comparis
   expect(() => shortlistContext([], comparison, weights)).toThrow('Comparison report missing');
   const samples = reports.map(report => ({...report, demo: true}));
   expect(() => shortlistContext(samples, compare(samples, weights, now), weights)).toThrow('live comparison');
+});
+
+it('09-01 separates building violations from tax-lot complaints and identifies non-contributing close categories', () => {
+  const reports = [report('a', [record('v'), record('c', {kind: 'complaint', scope: 'tax_lot', source: sourceNames.requests})]), report('b')];
+  const context = shortlistContext(reports, compare(reports, defaultWeights, now), defaultWeights);
+  const heat = context.buildings.find(row => row.id === 'a')!.recordCounts.categories.find(row => row.category === 'heat')!;
+  expect(heat.scopes.find(row => row.scope === 'building')!.kinds).toMatchObject({violation: 1, complaint: 0});
+  expect(heat.scopes.find(row => row.scope === 'tax_lot')!.kinds).toMatchObject({violation: 0, complaint: 1});
+  expect(context.categories.find(row => row.category === 'bedbugs')).toMatchObject({contributesToRanking: false, exclusion: {code: 'too_close'}});
+  expect(context.categories.find(row => row.category === 'heat')!.contributesToRanking).toBe(true);
+});
+
+it('09-03 distinguishes zero returned heat rows from an unavailable residential denominator', () => {
+  const reports = [report('a'), report('commercial')];
+  reports[1].identity.confidence = 'tax_lot'; delete reports[1].identity.lotUnits;
+  const context = shortlistContext(reports, compare(reports, weights, now), weights);
+  expect(context.status).toBe('insufficient_evidence');
+  expect(context.priorities.usedShare).toBe(0);
+  expect(context.categories.find(row => row.category === 'heat')).toMatchObject({contributesToRanking: false, exclusion: {code: 'not_comparable', reason: expect.stringContaining('residential unit count')}});
+  expect(context.buildings[1].unitLimitations).toEqual(['No confirmed building-level match.', 'No reliable positive residential unit count.']);
+  expect(context.buildings.every(row => row.coverage.every(source => source.status === 'ok'))).toBe(true);
+  expect(context.buildings[1].recordCounts.categories.find(row => row.category === 'heat')!.scopes.every(row => Object.values(row.kinds).every(count => count === 0))).toBe(true);
+});
+
+it('09-04 labels mixed heat burden and preserves 50 percent usable priorities', () => {
+  const reports = [report('a', [record('v'), record('c', {kind: 'complaint', scope: 'tax_lot', source: sourceNames.requests})]), report('b')];
+  reports[0].coverage.find(row => row.source === sourceNames.noise)!.status = 'error';
+  const priorities = {...weights, heat: 5, noise: 5};
+  const context = shortlistContext(reports, compare(reports, priorities, now), priorities);
+  expect(context.priorities).toMatchObject({usedShare: .5, excluded: ['noise']});
+  expect(context.categories.find(row => row.category === 'heat')).toMatchObject({metricLabel: 'weighted recorded burden per 100 residential units', contributesToRanking: true});
+  expect(context.categories.find(row => row.category === 'noise')).toMatchObject({contributesToRanking: false, exclusion: {code: 'not_comparable'}});
+});
+
+it('09-05 keeps raw pest totals separate when more records produce lower weighted burden', () => {
+  const inspections = Array.from({length: 31}, (_, i) => record(`inspection-${i}`, {category: 'pests', kind: 'inspection', scope: 'tax_lot', source: sourceNames.rodents, positive: false}));
+  const violations = Array.from({length: 27}, (_, i) => record(`violation-${i}`, {category: 'pests'}));
+  const reports = [report('more-rows', inspections), report('more-burden', violations)];
+  const priorities = {...weights, heat: 0, pests: 5};
+  const context = shortlistContext(reports, compare(reports, priorities, now), priorities, 'Choose by religion.');
+  const pests = context.categories.find(row => row.category === 'pests')!;
+  expect(context.ranking.map(row => row.id)).toEqual(['more-rows', 'more-burden']);
+  expect(pests.values[0].burden).toBeLessThan(pests.values[1].burden!);
+  expect(context.buildings[0].recordCounts.categories.find(row => row.category === 'pests')!.scopes.find(row => row.scope === 'tax_lot')!.kinds.inspection).toBe(31);
+  expect(context.buildings[1].recordCounts.categories.find(row => row.category === 'pests')!.scopes.find(row => row.scope === 'building')!.kinds.violation).toBe(27);
+  expect(context.buildings[0].recordCounts.metricLabel).toBe('returned record count; not weighted ranking burden');
 });

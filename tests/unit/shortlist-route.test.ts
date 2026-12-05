@@ -11,7 +11,7 @@ const weights = {pests: 0, bedbugs: 0, maintenance: 0, noise: 0, heat: 5};
 function report(id: string): Report {
   return {identity: {id, address: 'Test building', borough: 'Brooklyn', lat: 40.7, lng: -74, confidence: 'building', lotUnits: 100, lotBuildings: 1}, records: id === ids[0] ? [{id: 'heat-1', externalId: '1', source: sourceNames.violations, category: 'heat', kind: 'violation', scope: 'building', date: recordedAt, status: 'Open', severity: 3, description: 'Heat violation', url: 'https://example.com', positive: true}] : [], coverage: [sourceNames.violations, sourceNames.requests].map(source => ({source, status: 'ok', count: id === ids[0] ? 1 : 0, checkedAt: '2026-12-04T00:00:00Z'})), scores: [], checkedAt: '2026-12-04T00:00:00Z', demo: false};
 }
-const output = () => ({text: JSON.stringify({summary: 'Heat records favor the building with less weighted heat burden.', buildings: [{id: ids[1], fit: 'great', reasons: ['Less weighted heat burden.']}, {id: ids[0], fit: 'poor', reasons: ['More weighted heat burden.']}], watchOuts: [], dataGaps: []})});
+const output = () => ({text: JSON.stringify({buildings: [{id: ids[1], fit: 'great', selections: []}, {id: ids[0], fit: 'poor', selections: []}]})});
 function request(body: unknown = {ids, weights}, ip = 'test-visitor', origin?: string) {
   return new Request('http://localhost/api/ai/shortlist', {method: 'POST', headers: {'Content-Type': 'application/json', 'x-forwarded-for': ip, ...(origin ? {origin} : {})}, body: JSON.stringify(body)});
 }

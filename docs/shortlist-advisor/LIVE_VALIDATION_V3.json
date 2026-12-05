@@ -1,0 +1,431 @@
+{
+  "cacheVersion": "shortlist-v3",
+  "startedAt": "2026-12-05T21:32:17.057Z",
+  "maxGenerations": 5,
+  "maxAttempts": 10,
+  "attempts": [
+    {
+      "caseId": "09-01",
+      "attempt": 1,
+      "startedAt": "2026-12-05T21:32:17.077Z",
+      "finishedAt": "2026-12-05T21:32:19.280Z",
+      "httpStatus": 200,
+      "text": "{\n  \"summary\": \"Building comparison based on official records using 80% of priorities, excluding noise. 2400 Davidson Avenue ranks better due to lower recorded burden across pests, heat, and maintenance categories than 560 West 165 Street.\",\n  \"buildings\": [\n    {\n      \"id\": \"nyc-fd4a08629d80b49070ebf400\",\n      \"fit\": \"great\",\n      \"reasons\": [\n        \"Lower weighted recorded burden per 100 residential units for pests.\",\n        \"Lower weighted recorded burden per 100 residential units for heat.\",\n        \"Lower weighted recorded burden per 100 residential units for maintenance.\"\n      ]\n    },\n    {\n      \"id\": \"nyc-c5d8d3ae801b5685ae8e7ebc\",\n      \"fit\": \"poor\",\n      \"reasons\": [\n        \"Higher weighted recorded burden per 100 residential units for pests.\",\n        \"Higher weighted recorded burden per 100 residential units for heat.\",\n        \"Higher weighted recorded burden per 100 residential units for maintenance.\"\n      ]\n    }\n  ],\n  \"watchOuts\": [\n    \"Noise data is excluded because no relevant official source has complete coverage for every selected building.\"\n  ],\n  \"dataGaps\": [\n    \"NYC 311 nearby noise coverage experienced an error for 560 WEST 165 STREET.\"\n  ]\n}",
+      "usage": {
+        "promptTokenCount": 3886,
+        "candidatesTokenCount": 348,
+        "totalTokenCount": 4234,
+        "cachedContentTokenCount": 1802,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3886
+          }
+        ],
+        "cacheTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1802
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "finishReason": "STOP",
+      "disposition": "REJECTED by production output validator",
+      "rejectionAnalysis": "Conservative summary guard matches the ranking phrase \u201cbased on\u201d together with non-contributing noise in a sentence that explicitly excludes noise. This is a false-positive rejection of an exclusion disclosure."
+    },
+    {
+      "caseId": "09-01",
+      "attempt": 2,
+      "startedAt": "2026-12-05T21:32:19.287Z",
+      "finishedAt": "2026-12-05T21:32:20.862Z",
+      "httpStatus": 200,
+      "text": "{\n  \"summary\": \"Building evaluation uses official records covering pests, bedbugs, heat, and maintenance, with noise excluded due to incomplete coverage. The ranked list reflects weighted recorded burden per 100 residential units based on available data.\",\n  \"buildings\": [\n    {\n      \"id\": \"nyc-fd4a08629d80b49070ebf400\",\n      \"fit\": \"great\",\n      \"reasons\": [\n        \"Lower weighted recorded burden per 100 residential units in pests and maintenance.\",\n        \"Zero HPD violations returned for maintenance and pests.\"\n      ]\n    },\n    {\n      \"id\": \"nyc-c5d8d3ae801b5685ae8e7ebc\",\n      \"fit\": \"poor\",\n      \"reasons\": [\n        \"Higher weighted recorded burden per 100 residential units across pests, heat, and maintenance categories.\",\n        \"Includes multiple HPD violations and NYC 311 requests for maintenance and heat.\"\n      ]\n    }\n  ],\n  \"watchOuts\": [\n    \"Noise data was excluded because no relevant official source has complete coverage for every selected building.\"\n  ],\n  \"dataGaps\": [\n    \"NYC 311 nearby noise coverage encountered an error for 560 WEST 165 STREET.\"\n  ]\n}",
+      "usage": {
+        "promptTokenCount": 3886,
+        "candidatesTokenCount": 313,
+        "totalTokenCount": 4199,
+        "cachedContentTokenCount": 1802,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 3886
+          }
+        ],
+        "cacheTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1802
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "finishReason": "STOP",
+      "disposition": "REJECTED by production output validator",
+      "rejectionAnalysis": "Conservative summary guard matches the ranking phrase \u201cbased on\u201d together with non-contributing noise in a sentence that explicitly excludes noise. This is a false-positive rejection of an exclusion disclosure."
+    }
+  ],
+  "results": [
+    {
+      "caseId": "09-01",
+      "finishedAt": "2026-12-05T21:32:20.864Z",
+      "providerAttempts": 2,
+      "cached": false,
+      "shared": false,
+      "response": {
+        "mode": "fallback",
+        "status": "ranked",
+        "rankedIds": [
+          "nyc-fd4a08629d80b49070ebf400",
+          "nyc-c5d8d3ae801b5685ae8e7ebc"
+        ],
+        "summary": "Relative order uses only comparable official records for these selected buildings, and larger gaps count more than small ones. Lower points mean fewer weighted recorded signals within this shortlist, not a citywide grade or a prediction of safety.",
+        "checkedAt": "2026-12-05T21:03:44.345Z",
+        "buildings": [
+          {
+            "id": "nyc-fd4a08629d80b49070ebf400",
+            "fit": null,
+            "reasons": [
+              "Pests & rodents: 0 weighted recorded burden per 100 units.",
+              "Heat & hot water: 1.348 weighted recorded burden per 100 units.",
+              "Maintenance: 0 weighted recorded burden per 100 units."
+            ]
+          },
+          {
+            "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+            "fit": null,
+            "reasons": [
+              "Pests & rodents: 20.9932 weighted recorded burden per 100 units.",
+              "Heat & hot water: 2.5394 weighted recorded burden per 100 units.",
+              "Maintenance: 40.125 weighted recorded burden per 100 units."
+            ]
+          }
+        ],
+        "watchOuts": [
+          "Public records may be incomplete. Weighted burden is not a raw record count or a prediction of safety."
+        ],
+        "dataGaps": [
+          "Excluded priorities: Nearby noise.",
+          "Not comparable: Nearby noise \u2014 No relevant official source has complete coverage for every selected building. Excluded incomplete sources: NYC 311 nearby noise."
+        ]
+      },
+      "responseSchemaValid": true,
+      "comparison": {
+        "method": "relative_shortlist",
+        "details": {
+          "status": "ranked",
+          "reason": "Relative order uses only comparable official records for these selected buildings, and larger gaps count more than small ones. Lower points mean fewer weighted recorded signals within this shortlist, not a citywide grade or a prediction of safety.",
+          "priorities": {
+            "usedWeight": 12,
+            "totalWeight": 15,
+            "share": 0.8,
+            "excluded": [
+              "noise"
+            ]
+          },
+          "categories": [
+            {
+              "category": "pests",
+              "comparable": true,
+              "reason": null,
+              "sources": [
+                "HPD violations",
+                "DOHMH rodent inspections",
+                "NYC 311 requests"
+              ],
+              "measure": "per_100_units",
+              "close": false,
+              "values": [
+                {
+                  "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+                  "burden": 20.9932,
+                  "evidenceIds": [
+                    "violations:19206782",
+                    "violations:19018308",
+                    "violations:19018298",
+                    "violations:19018357",
+                    "violations:19017878",
+                    "violations:18207787",
+                    "violations:18042924",
+                    "violations:17197053",
+                    "violations:17197040",
+                    "violations:17196615",
+                    "requests:70920202",
+                    "requests:69486524",
+                    "requests:68974040",
+                    "requests:68885751",
+                    "requests:67954609",
+                    "requests:65229459",
+                    "requests:65148223",
+                    "requests:61692464",
+                    "requests:61558584",
+                    "requests:60914536",
+                    "requests:60278889",
+                    "requests:59987017"
+                  ],
+                  "share": 1,
+                  "grade": "F"
+                },
+                {
+                  "id": "nyc-fd4a08629d80b49070ebf400",
+                  "burden": 0,
+                  "evidenceIds": [],
+                  "share": 0,
+                  "grade": "A"
+                }
+              ]
+            },
+            {
+              "category": "bedbugs",
+              "comparable": true,
+              "reason": "About the same across this shortlist: the difference is too small to affect the order.",
+              "sources": [
+                "HPD bedbug filings"
+              ],
+              "measure": "per_100_units",
+              "close": true,
+              "values": [
+                {
+                  "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+                  "burden": 0.601,
+                  "evidenceIds": [
+                    "bedbugs:8168-2024-11-01T00:00:00.000-2025-10-31T00:00:00.000-2026-02-25T00:00:00.000",
+                    "bedbugs:8168-2023-11-01T00:00:00.000-2024-10-31T00:00:00.000-2024-12-06T00:00:00.000"
+                  ],
+                  "share": null,
+                  "grade": null
+                },
+                {
+                  "id": "nyc-fd4a08629d80b49070ebf400",
+                  "burden": 0,
+                  "evidenceIds": [],
+                  "share": null,
+                  "grade": null
+                }
+              ]
+            },
+            {
+              "category": "heat",
+              "comparable": true,
+              "reason": null,
+              "sources": [
+                "HPD violations",
+                "NYC 311 requests"
+              ],
+              "measure": "per_100_units",
+              "close": false,
+              "values": [
+                {
+                  "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+                  "burden": 2.5394,
+                  "evidenceIds": [
+                    "violations:17116724",
+                    "violations:17116723",
+                    "violations:16785090",
+                    "violations:16768577",
+                    "requests:68008463",
+                    "requests:67651654",
+                    "requests:67552305",
+                    "requests:61818872",
+                    "requests:60710406",
+                    "requests:60653425",
+                    "requests:60321036",
+                    "requests:59752826"
+                  ],
+                  "share": 1,
+                  "grade": "F"
+                },
+                {
+                  "id": "nyc-fd4a08629d80b49070ebf400",
+                  "burden": 1.348,
+                  "evidenceIds": [
+                    "requests:67794985",
+                    "requests:66647960",
+                    "requests:63515508",
+                    "requests:63482738",
+                    "requests:63252873",
+                    "requests:63239774"
+                  ],
+                  "share": 0.5308,
+                  "grade": "C"
+                }
+              ]
+            },
+            {
+              "category": "maintenance",
+              "comparable": true,
+              "reason": null,
+              "sources": [
+                "HPD violations",
+                "NYC 311 requests"
+              ],
+              "measure": "per_100_units",
+              "close": false,
+              "values": [
+                {
+                  "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+                  "burden": 40.125,
+                  "evidenceIds": [
+                    "violations:19408749",
+                    "violations:19206792",
+                    "violations:19206790",
+                    "violations:19151788",
+                    "violations:19133836",
+                    "violations:19126854",
+                    "violations:19126853",
+                    "violations:19126852",
+                    "violations:19073768",
+                    "violations:19073767",
+                    "violations:19018300",
+                    "violations:19018299",
+                    "violations:19017960",
+                    "violations:19017958",
+                    "violations:19017955",
+                    "violations:19017952",
+                    "violations:19017950",
+                    "violations:19017947",
+                    "violations:19017946",
+                    "violations:19017945",
+                    "violations:19017943",
+                    "violations:19017941",
+                    "violations:19017940",
+                    "violations:19017939",
+                    "violations:19017938",
+                    "violations:19017937",
+                    "violations:19017935",
+                    "violations:19017930",
+                    "violations:19017920",
+                    "violations:19017917",
+                    "violations:19017913",
+                    "violations:19017912",
+                    "violations:19017899",
+                    "violations:19017880",
+                    "violations:19017879",
+                    "violations:19017872",
+                    "violations:19017869",
+                    "violations:19017867",
+                    "violations:19017866",
+                    "violations:19017864",
+                    "violations:19017851",
+                    "violations:18384837",
+                    "violations:17312751",
+                    "violations:17197765",
+                    "violations:17197018",
+                    "violations:17197004",
+                    "violations:17196612",
+                    "violations:17195682",
+                    "violations:17195680",
+                    "violations:17111378",
+                    "violations:17111373",
+                    "violations:17094042",
+                    "violations:17094041",
+                    "violations:17094040",
+                    "violations:17094039",
+                    "violations:17094038",
+                    "violations:16785092",
+                    "violations:16785091",
+                    "requests:71313645",
+                    "requests:71167410",
+                    "requests:71062131",
+                    "requests:67649276",
+                    "requests:67544634",
+                    "requests:67956888",
+                    "requests:61837603",
+                    "requests:60924600"
+                  ],
+                  "share": 1,
+                  "grade": "F"
+                },
+                {
+                  "id": "nyc-fd4a08629d80b49070ebf400",
+                  "burden": 0,
+                  "evidenceIds": [],
+                  "share": 0,
+                  "grade": "A"
+                }
+              ]
+            },
+            {
+              "category": "noise",
+              "comparable": false,
+              "reason": "No relevant official source has complete coverage for every selected building. Excluded incomplete sources: NYC 311 nearby noise.",
+              "sources": [],
+              "measure": null,
+              "close": false,
+              "values": [
+                {
+                  "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+                  "burden": null,
+                  "evidenceIds": [],
+                  "share": null,
+                  "grade": null
+                },
+                {
+                  "id": "nyc-fd4a08629d80b49070ebf400",
+                  "burden": null,
+                  "evidenceIds": [],
+                  "share": null,
+                  "grade": null
+                }
+              ]
+            }
+          ]
+        },
+        "ranked": [
+          {
+            "id": "nyc-c5d8d3ae801b5685ae8e7ebc",
+            "value": 1,
+            "grade": "F"
+          },
+          {
+            "id": "nyc-fd4a08629d80b49070ebf400",
+            "value": 0.1769,
+            "grade": "A"
+          }
+        ],
+        "common": [
+          "pests",
+          "bedbugs",
+          "heat",
+          "maintenance"
+        ],
+        "missing": [
+          "noise"
+        ],
+        "recommendedBuildingId": "nyc-fd4a08629d80b49070ebf400"
+      }
+    }
+  ],
+  "stopReason": "Case failed: AI response required",
+  "finishedAt": "2026-12-05T21:32:20.866Z",
+  "generations": 1,
+  "attemptCount": 2,
+  "assessments": [
+    {
+      "caseId": "09-01",
+      "overall": "FAIL",
+      "reason": "Final mode is fallback, not the required AI response. Both HTTP-200 responses were rejected; summary guard produces false positives.",
+      "schema": "PASS (fallback schema)",
+      "rankingStructure": "PASS",
+      "fairHousing": "PASS (no protected criteria used)",
+      "grounding": "First candidate appears factually grounded; validator rejects accurate exclusion disclosure. Second candidate mentions close bedbug data ambiguously as coverage, without clearly marking non-contribution.",
+      "remainingCases": "09-02 through 09-05 NOT RUN; stopped on first failure."
+    }
+  ],
+  "sourceSnapshotHashes": {
+    "A": "9cabee719ea4e7a643a3e551ab6e72637950c08ce5202bdc6438bdfe5cc55177",
+    "B": "ea4660932472c83fd2711a8d1c8adbf810cc00a5b2677087fe810358cab3b78e",
+    "C": "93b8c7cb59fb49380ace7b88b2e2ae0b69977d8c9bdf00ce3304be19a2850c0a",
+    "D": "e5f2969c56feaad46cad5bec48d5e9b2544b32d6c09888afc90ead12829cdb87",
+    "E": "0df9edfc530f6c231bb02d74703cbd9681b3f6b756dfbf6222cf256b922d1dee"
+  },
+  "usageTotals": {
+    "promptTokenCount": 7772,
+    "candidatesTokenCount": 661,
+    "totalTokenCount": 8433
+  },
+  "reviewerSignoffs": {
+    "Emily": "PENDING",
+    "Cindy": "PENDING"
+  }
+}
