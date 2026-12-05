@@ -6,6 +6,7 @@ import {
 import { ServiceError, type AccountProfile, type HousingDataProvider, type SavedAdapter, type SavedComparison, type AssistantService } from './contracts'
 import { getChallengeToken } from './securityChallenge'
 import { validatePreferences, weightsSchema } from './preferences'
+import { cleanRecordText } from '../lib/record-text'
 
 const category = z.enum(categories)
 const id = z.string().min(1).max(150)
@@ -163,7 +164,7 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
   })
   const issues: Issue[] = value.records.map<Issue>(row => ({
     id: row.id, category: row.category, title: kindLabels[row.kind], date: row.date,
-    scope: row.scope, description: row.description,
+    scope: row.scope, description: cleanRecordText(row.description),
     status: /^(close|closed|resolved)$/i.test(row.status) ? 'resolved' : /^open$/i.test(row.status) ? 'open' : 'unknown',
     source: sources.get(row.source) ?? { id: row.source, label: row.source, url: safeSourceUrl(row.url) },
     position: row.lat === undefined || row.lng === undefined || value.demo ? undefined : { lat: row.lat, lng: row.lng },
