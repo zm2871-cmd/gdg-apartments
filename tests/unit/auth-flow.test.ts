@@ -15,7 +15,7 @@ import {POST} from '@/app/api/auth/route';
 import {GET as callback} from '@/app/auth/callback/route';
 
 const email = 'renter@example.com';
-const password = 'local test passphrase 123';
+const password = 'Sky!wave';
 const authUser = {email_confirmed_at: '2026-12-03T12:00:00Z', is_anonymous: false};
 const request = (data: Record<string, unknown>) => new Request('https://home.example/api/auth', {
   method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
@@ -40,12 +40,21 @@ describe('authentication and intended saves', () => {
     expect(safeDestination('/discover?sample=true#results')).toBe('/discover?sample=true#results');
   });
 
-  it('validates the password policy and confirmation while accepting long pasted passwords', () => {
-    const input = {action: 'register', email, password: 'x'.repeat(64), confirmation: 'x'.repeat(64)};
-    expect(authSchema.safeParse(input).success).toBe(true);
-    expect(authSchema.safeParse({...input, password: 'short'}).success).toBe(false);
-    const tooManyBytes = '🔑'.repeat(19);
-    expect(authSchema.safeParse({...input, password: tooManyBytes, confirmation: tooManyBytes}).success).toBe(false);
+  it.each(['register', 'update'])('enforces the same password policy for %s', action => {
+    const valid = (value: string, confirmation = value) =>
+      authSchema.safeParse({action, email, password: value, confirmation}).success;
+    expect(valid(password)).toBe(true);
+    expect(valid('Aa!' + 'x'.repeat(61))).toBe(true);
+    expect(valid('Sky!wav')).toBe(false);
+    expect(valid('sky!wave')).toBe(false);
+    expect(valid('SKY!WAVE')).toBe(false);
+    expect(valid('Sky wave')).toBe(false);
+    expect(valid('Aa!' + '🔑'.repeat(18))).toBe(false);
+    expect(valid(password, 'Sea!wave')).toBe(false);
+  });
+
+  it('accepts existing passwords during sign-in', () => {
+    expect(authSchema.safeParse({action: 'login', email, password: 'oldpass'}).success).toBe(true);
   });
 
   it('uses Supabase-confirmed signup with a one-time verification step and bounded provider token', async () => {

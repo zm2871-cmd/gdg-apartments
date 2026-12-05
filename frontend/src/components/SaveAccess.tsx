@@ -5,6 +5,7 @@ import {useAuth} from '../app/AuthContext'
 import {browserCallbackPath, rememberDestination, safeDestination} from '../app/authNavigation'
 import {forgetSave, rememberSave, type SaveTarget} from '../app/saveIntent'
 import {ServiceError} from '../services/contracts'
+import {accountRequestErrorMessage} from '../services/auth'
 import Turnstile from './Turnstile'
 
 export default function SaveAccess({target, close}: {target: SaveTarget; close: () => void}) {
@@ -35,7 +36,7 @@ export default function SaveAccess({target, close}: {target: SaveTarget; close: 
       }
     } catch (error) {
       if (error instanceof ServiceError && error.action) {setChallenge(error.action); setToken(null); setAttempt(value => value + 1)}
-      setNotice(error instanceof Error ? error.message : 'Google sign-in could not start.')
+      setNotice(accountRequestErrorMessage(error))
     } finally { setBusy(false) }
   }
   function dismiss() { forgetSave(); close() }

@@ -40,7 +40,7 @@ export interface AssistantService {
 }
 
 export class ServiceError extends Error {
-  constructor(message: string, readonly status?: number, readonly action?: string, readonly retryAfter?: string) {
+  constructor(message: string, readonly status?: number, readonly action?: string, readonly retryAfter?: string, readonly code?: string) {
     super(message)
     this.name = 'ServiceError'
   }

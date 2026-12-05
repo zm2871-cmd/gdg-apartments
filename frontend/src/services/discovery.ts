@@ -1,4 +1,4 @@
-import type { ApiClient } from './api'
+import { apiResponseError, type ApiClient } from './api'
 import type { DiscoveryEvidence, DiscoveryPreferences, areaDiscoveryEvidence } from '../../../shared/discovery'
 import { discoveryProfileSchema, type DiscoveryProfile } from '../../../shared/discovery-profile'
 
@@ -27,7 +27,7 @@ export type DiscoveryEvent = { requestId: string } & (
 
 async function responseError(response: Response, fallback: string) {
   const body = await response.json().catch(() => null)
-  return new Error(body?.error?.message ?? body?.message ?? fallback)
+  return apiResponseError(response, body, fallback)
 }
 
 export async function streamDiscovery(client: ApiClient, query: DiscoveryQuery, requestId: string, signal: AbortSignal, onEvent: (event: DiscoveryEvent) => void, cursor?: string) {

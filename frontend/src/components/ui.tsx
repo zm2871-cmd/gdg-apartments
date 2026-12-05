@@ -21,9 +21,9 @@ export function Skeleton({ label, variant, count = 3 }: {
   </div>
 }
 
-export function ErrorPanel({ message, retry }: { message: string; retry?: () => void }) {
+export function ErrorPanel({ message, retry, title = 'Something went wrong' }: { message: string; retry?: () => void; title?: string }) {
   return <div className="panel error-panel" role="alert"><CircleAlert size={20} />
-    <div><strong>Something went wrong</strong><p>{message}</p>
+    <div><strong>{title}</strong><p>{message}</p>
       {retry && <button className="button secondary small" onClick={retry}>Try again</button>}
     </div>
   </div>

@@ -64,6 +64,10 @@ test('the white-led landing layout fits mobile, tablet, and desktop screens', as
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('.site-header .brand')).toHaveCSS('color', 'rgb(15, 31, 26)')
+    await expect(page.locator('.hero-street')).toHaveCSS('opacity', '0.2')
+    await expect(page.locator('.street-wall-shaded').first()).toHaveCSS('fill', 'rgb(118, 163, 149)')
+    if (width === 375) await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveCSS('color', 'rgb(6, 95, 70)')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 })

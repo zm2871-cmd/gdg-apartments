@@ -84,8 +84,14 @@ test('embedded account forms submit a verification code and a recovery request',
   });
   await page.goto('/signup');
   await page.getByLabel('Email address').fill('renter@example.com');
-  await page.getByLabel('Password',{exact:true}).fill('a test password for verification');
-  await page.getByLabel('Confirm password',{exact:true}).fill('a test password for verification');
+  await page.getByLabel('Password',{exact:true}).fill('Sky wave');
+  await page.getByLabel('Confirm password',{exact:true}).fill('Sky wave');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('a special character');
+  expect(requests).toHaveLength(0);
+  await page.getByLabel('Password',{exact:true}).fill('Sky!wave');
+  await page.getByLabel('Confirm password',{exact:true}).fill('Sky!wave');
+  await expect(page.getByRole('list',{name:'Password requirements'}).locator('[data-met="true"]')).toHaveCount(4);
   await page.getByRole('button',{name:'Create account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Verify your email'})).toBeVisible();
   await page.getByLabel('Six-digit verification code').fill('042871');
@@ -98,4 +104,35 @@ test('embedded account forms submit a verification code and a recovery request',
   await expect(page.getByText('Check your inbox for a reset link.')).toBeVisible();
   expect(requests.map(request=>request.action)).toEqual(['register','verify','recover']);
   expect(requests[1]).toMatchObject({email:'renter@example.com',code:'042871'});
+});
+
+test('sign-in distinguishes an outage with Retry-After from an actual rate limit', async ({page}) => {
+  await page.route('**/api/account', route => route.fulfill({status:401,json:{error:{message:'Sign in required'}}}));
+  let limited = false;
+  await page.route('**/api/auth', route => route.fulfill({
+    status:limited ? 429 : 503, headers:{'Retry-After':'30'},
+    json:{error:{code:limited ? 'RATE_LIMIT' : 'RATE_LIMIT_UNAVAILABLE',message:'Please try again.'}},
+  }));
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill('renter@example.test');
+  await page.getByLabel('Password',{exact:true}).fill('test password');
+  await page.getByRole('button',{name:'Log in',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('The account service is temporarily unavailable.');
+  limited = true;
+  await page.getByRole('button',{name:'Log in',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Too many attempts. Try again in 30 seconds.');
+});
+
+test('Map keeps its controls available during a property service outage and can retry', async ({page}) => {
+  let unavailable = true;
+  await page.route('**/api/discovery/viewport?**', route => unavailable
+    ? route.fulfill({status:503,headers:{'Retry-After':'30'},json:{error:{code:'RATE_LIMIT_UNAVAILABLE',message:'Request protection is temporarily unavailable.'}}})
+    : route.fulfill({json:{areas:[],candidates:[],limited:false}}));
+  await page.goto('/map');
+  const notice = page.getByRole('alert').filter({hasText:'Couldn’t load properties'});
+  await expect(notice).toContainText('Property results are temporarily unavailable.');
+  await expect(page.getByRole('button',{name:'Boundary',exact:true})).toBeVisible();
+  unavailable = false;
+  await notice.getByRole('button',{name:'Try again'}).click();
+  await expect(page.getByRole('heading',{name:'No matching properties'})).toBeVisible();
 });

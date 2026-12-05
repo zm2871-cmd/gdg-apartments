@@ -6,6 +6,21 @@ export const oauthProviders: { id: OAuthProvider; label: string }[] = [
   { id: 'github', label: 'GitHub' },
 ]
 
+export function accountRequestErrorMessage(error: unknown) {
+  if (error instanceof ServiceError) {
+    if (error.status === 503 && error.code === 'RATE_LIMIT_UNAVAILABLE') {
+      return 'The account service is temporarily unavailable. Please try again shortly.'
+    }
+    if (error.status === 429) {
+      const seconds = Number(error.retryAfter)
+      if (Number.isSafeInteger(seconds) && seconds > 0) {
+        return `Too many attempts. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
+      }
+    }
+  }
+  return error instanceof Error ? error.message : 'The account service is temporarily unavailable. Please try again.'
+}
+
 export function authErrorMessage(error: unknown) {
   const code = typeof error === 'object' && error ? Reflect.get(error, 'code') : undefined
   if (code === 'provider_disabled' || code === 'validation_failed' || code === 'oauth_provider_not_supported') {

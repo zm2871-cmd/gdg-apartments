@@ -298,8 +298,4 @@ button.text-link { min-height: var(--control-height-compact); text-align: start;
   .button, .filter, .assistant-close, .grade-row, .site-nav a, .result { transition: none; }
 }
 
-.site-header .brand, .site-header .brand:hover { color: #fff; }
-.site-header .menu-toggle { color: #fff; background: transparent; border-color: rgb(255 255 255 / 45%); }
-.site-header .menu-toggle:hover:not(:disabled) { color: #fff; background: rgb(255 255 255 / 8%); border-color: #fff; }
-.site-header .menu-toggle[aria-expanded="true"] { color: var(--deep); background: #fff; border-color: #fff; }
-.site-header :focus-visible { outline-color: #fff; }
+.site-header .menu-toggle[aria-expanded="true"] { background: var(--green-light); }
