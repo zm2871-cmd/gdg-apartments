@@ -147,20 +147,25 @@ export default function ComparePage() {
             .sort((a, b) => a.value! - b.value!).map(row => <li key={row.id}>
               <Link to={'/building/' + encodeURIComponent(row.id)}>{reports.find(report => report.building.id === row.id)?.building.address ?? row.id}</Link>
             </li>)}</ol>}
-          <p className="grade-legend"><strong>Shortlist grades</strong> compare these buildings with each other only, in five even bands:{' '}
-            {(['A', 'B', 'C', 'D', 'F'] as const).map(letter => <GradeBadge key={letter} letter={letter} />)}{' '}
-            A is the best of your shortlist and F the worst. An F is not a citywide grade.</p>
+          <div className="grade-legend">
+            <div className="grade-legend-heading"><strong>Shortlist grades</strong>
+              <span className="grade-legend-badges">{(['A', 'B', 'C', 'D', 'F'] as const).map(letter => <GradeBadge key={letter} letter={letter} />)}</span>
+            </div>
+            <p>Grades compare these buildings with each other only, in five even bands. A is the best of your shortlist and F the worst. An F is not a citywide grade.</p>
+          </div>
           <p className="muted">Rankings compare available records. Fewer records do not mean fewer problems or a safer building.</p>
-          <details><summary>Ranking details</summary>
-            {comparison.details.categories.map(detail => <section key={detail.category}>
+          <details className="ranking-details"><summary>Ranking details</summary>
+            {comparison.details.categories.map(detail => <section className="ranking-category" key={detail.category}>
               <h3>{categoryLabels[detail.category]}{detail.comparable && detail.close && <span className="muted"> · about the same</span>}</h3>
               {!detail.comparable ? <p>{detail.reason ?? 'Not enough comparable data.'}</p> : <>
                 {detail.reason && <p>{detail.reason}</p>}
-                <p>{detail.measure === 'per_100_units' ? 'Recorded issue burden per 100 units' : 'Recorded nearby noise within 200 meters'} · {detail.sources.join(', ')}</p>
+                <p className="ranking-metric">{detail.measure === 'per_100_units' ? 'Recorded issue burden per 100 units' : 'Recorded nearby noise within 200 meters'} · {detail.sources.join(', ')}</p>
                 {detail.values.map(value => {
                   const report = reports.find(item => item.building.id === value.id)
                   const issues = value.evidenceIds.flatMap(id => report?.issues.find(issue => issue.id === id) ?? [])
-                  return <div key={value.id}><strong>{report?.building.address ?? value.id}: {value.burden?.toFixed(1) ?? 'Unavailable'}</strong>
+                  return <div className="ranking-building-evidence" key={value.id}>
+                    <div className="ranking-building-heading"><strong>{report?.building.address ?? value.id}</strong>
+                      <span className="ranking-burden">{value.burden?.toFixed(1) ?? 'Unavailable'}</span></div>
                     {issues.length ? <ul>{issues.slice(0, 3).map(issue => <li key={issue.id}>{issue.description} · <time dateTime={issue.date}>{formatDate(issue.date)}</time> · {issue.source.url
                       ? <a href={issue.source.url} target="_blank" rel="noreferrer">{issue.source.label}</a> : issue.source.label}</li>)}</ul>
                       : <p className="muted">No matching records. Issues may still exist.</p>}
