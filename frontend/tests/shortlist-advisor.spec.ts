@@ -35,6 +35,7 @@ async function mount(page: import('@playwright/test').Page) {
     const root = createRoot(container); root.render(React.createElement(Harness))
     ;(window as unknown as {unmountShortlist: () => void}).unmountShortlist = () => root.unmount()
   }, ids)
+  await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click()
 }
 test('renders ordered cards, fallback without badges, and server limit errors', async ({page}) => {
   let count = 0
@@ -62,15 +63,27 @@ test('clears old answers on situation, priority, and shortlist changes', async (
   for (const action of ['situation', 'priorities', 'shortlist']) {
     await button.click(); await expect(page.locator('.shortlist-answer')).toBeVisible()
     if (action === 'situation') await page.getByRole('textbox').fill('Light sleeper')
-    if (action === 'priorities') await page.getByRole('button', {name: 'Change priorities'}).click()
-    if (action === 'shortlist') await page.getByRole('button', {name: 'Refresh shortlist'}).click()
+    if (action === 'priorities') {
+      await page.getByRole('button', {name: 'Close shortlist assistant'}).click()
+      await expect(page.getByRole('dialog')).not.toBeVisible()
+      await page.getByRole('button', {name: 'Change priorities'}).click()
+      await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click()
+    }
+    if (action === 'shortlist') {
+      await page.getByRole('button', {name: 'Close shortlist assistant'}).click()
+      await expect(page.getByRole('dialog')).not.toBeVisible()
+      await page.getByRole('button', {name: 'Refresh shortlist'}).click()
+      await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click()
+    }
     await expect(page.locator('.shortlist-answer')).toHaveCount(0)
   }
+  await page.getByRole('button', {name: 'Close shortlist assistant'}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
   // Returning to previous inputs must not resurrect the earlier answer.
   await page.getByRole('button', {name: 'Change priorities'}).click()
   await expect(page.locator('.shortlist-answer')).toHaveCount(0)
   await page.getByRole('button', {name: 'Remove a building'}).click()
-  await expect(page.getByRole('heading', {name: 'Ask Hearthstone', exact: true})).toHaveCount(0)
+  await expect(page.getByRole('heading', {name: 'Shortlist assistant', exact: true})).toHaveCount(0)
 })
 test('shows skeletons, aborts pending requests, and ignores late replies', async ({page}) => {
   let release!: () => void
@@ -97,6 +110,7 @@ for (const width of [375, 1440]) test(`sample panel fits ${width}px and never ca
   await page.route('**/api/ai/shortlist', route => {calls++; return route.abort()})
   await page.goto('/compare')
   await page.getByRole('button', {name: 'Compare two sample buildings'}).click()
+  await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click()
   await page.getByRole('button', {name: 'Ask Hearthstone about this shortlist', exact: true}).click()
   await expect(page.getByText('Example — not AI-generated.')).toBeVisible()
   await expect(page.locator('.shortlist-advice-card')).toHaveCount(2)
@@ -104,6 +118,23 @@ for (const width of [375, 1440]) test(`sample panel fits ${width}px and never ca
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const cards = await page.locator('.shortlist-advice-card').all()
   const first = (await cards[0].boundingBox())!, second = (await cards[1].boundingBox())!
-  expect(width === 375 ? second.y > first.y : Math.abs(second.y - first.y) < 2).toBe(true)
+  expect(second.y > first.y).toBe(true)
+  const drawer = (await page.getByRole('dialog').boundingBox())!
+  expect(drawer.width).toBeLessThanOrEqual(Math.min(width, 500))
+  expect(drawer.x + drawer.width).toBeLessThanOrEqual(width)
   expect(calls).toBe(0)
+})
+
+test('closes with Escape, restores focus, and preserves the draft and answer on reopen', async ({page}) => {
+  await page.route('**/api/ai/shortlist', route => route.fulfill({json: answer()}))
+  await mount(page)
+  await page.getByRole('textbox').fill('Light sleeper')
+  await page.getByRole('button', {name: 'Ask Hearthstone about this shortlist', exact: true}).click()
+  await expect(page.locator('.shortlist-answer')).toBeVisible()
+  await page.getByRole('textbox').press('Escape')
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('button', {name: 'Shortlist assistant', exact: true})).toBeFocused()
+  await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click()
+  await expect(page.getByRole('textbox')).toHaveValue('Light sleeper')
+  await expect(page.locator('.shortlist-answer')).toBeVisible()
 })

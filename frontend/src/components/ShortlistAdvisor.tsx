@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare, X } from 'lucide-react'
 import type { BuildingComparison, RatingPreferences, ShortlistAdvice } from '../domain'
 import type { HousingDataProvider } from '../services/contracts'
 import { ErrorPanel, Skeleton } from './ui'
@@ -9,6 +9,10 @@ export function ShortlistAdvisor({comparison, preferences, service}: {
   comparison: BuildingComparison; preferences: RatingPreferences; service: HousingDataProvider
 }) {
   const id = useId()
+  const [open, setOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const launcher = useRef<HTMLButtonElement>(null)
   const [situation, setSituation] = useState('')
   const [result, setResult] = useState<Result>()
   const pending = useRef<AbortController | null>(null)
@@ -19,6 +23,16 @@ export function ShortlistAdvisor({comparison, preferences, service}: {
     setResult(undefined)
     return () => {pending.current?.abort()}
   }, [key, service])
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal()
+  }, [open])
+  useEffect(() => {
+    if (!closing) return
+    const timeout = window.setTimeout(() => {
+      dialog.current?.close(); setOpen(false); setClosing(false); launcher.current?.focus()
+    }, 220)
+    return () => window.clearTimeout(timeout)
+  }, [closing])
   if (comparison.reports.length < 2 || comparison.reports.length > 3 || !service.explainShortlist) return null
 
   async function submit(event: FormEvent) {
@@ -39,8 +53,17 @@ export function ShortlistAdvisor({comparison, preferences, service}: {
   }
   const advice = current?.status === 'success' ? current.advice : undefined
   const addresses = new Map(comparison.reports.map(report => [report.building.id, report.building.address]))
-  return <section className="panel shortlist-advisor" aria-labelledby={id + '-title'}>
-    <div className="panel-heading"><h2 id={id + '-title'}><MessageSquare size={18} /> Ask Hearthstone</h2></div>
+  return <>
+    <button ref={launcher} className="button primary assistant-launcher" aria-haspopup="dialog" aria-controls={id + '-dialog'} aria-expanded={open}
+      onClick={() => setOpen(true)}><MessageSquare size={18} /> Shortlist assistant</button>
+    <dialog ref={dialog} id={id + '-dialog'} className={'assistant-drawer shortlist-drawer' + (closing ? ' is-closing' : '')}
+      aria-labelledby={id + '-title'} onCancel={event => {event.preventDefault(); setClosing(true)}}
+      onClick={event => {if (event.target === dialog.current) setClosing(true)}}>
+      <div className="assistant-drawer-inner">
+        <header className="assistant-drawer-header"><div><h2 id={id + '-title'}><MessageSquare size={19} /> Shortlist assistant</h2><p>Your building comparison</p></div>
+          <button className="assistant-close" aria-label="Close shortlist assistant" onClick={() => setClosing(true)}><X size={21} /></button>
+        </header>
+        <div className="shortlist-drawer-content shortlist-advisor">
     <p className="section-intro">Explain this ranking using your priorities and the available records.</p>
     <form onSubmit={submit}>
       <label htmlFor={id + '-situation'}>Anything about your situation? <span className="muted">(optional)</span></label>
@@ -71,5 +94,8 @@ export function ShortlistAdvisor({comparison, preferences, service}: {
       <p className="shortlist-footer">{advice.mode === 'ai' ? 'AI-generated from public records. Check the records above before deciding. Not legal advice.'
         : advice.mode === 'example' ? 'Fictional sample records. Not a real-building recommendation.' : 'Based on ranking calculations and public records. Check the records above before deciding. Not legal advice.'}</p>
     </div>}
-  </section>
+        </div>
+      </div>
+    </dialog>
+  </>
 }

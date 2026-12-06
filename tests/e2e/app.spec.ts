@@ -94,12 +94,15 @@ test('compare applies account weights, preserves ranking in fallback, and suppor
   await expect(page.getByRole('slider', {name: 'Heat & hot water', exact: true})).toHaveValue('0');
   await expect(page.getByRole('slider', {name: 'Nearby noise', exact: true})).toHaveValue('5');
   expect(comparisons.at(-1)).toEqual({ids: ids.slice(0, 2), weights: preferences});
+  await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click();
   await page.getByRole('button', {name: 'Ask Hearthstone about this shortlist', exact: true}).click();
   await expect(page.getByText('AI unavailable. Showing the ranking explanation.', {exact: true})).toBeVisible();
   await expect(page.locator('.shortlist-fit')).toHaveCount(0);
   await expect(page.locator('.shortlist-advice-card').first()).toContainText(addresses[0]);
   await expect(page.getByText('Public records do not verify current conditions.', {exact: true})).toBeVisible();
   expect(adviceRequests).toEqual([{ids: ids.slice(0, 2), weights: preferences}]);
+  await page.getByRole('button', {name: 'Close shortlist assistant'}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
   await page.getByRole('button', {name: addresses[2], exact: true}).click();
   await expect(page.locator('.compare-building')).toHaveCount(3);
   for (const address of addresses) await expect(page.locator('.compare-building').getByRole('heading', {name: address, exact: true})).toBeVisible();

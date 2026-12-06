@@ -233,3 +233,8 @@
   .shortlist-advisor form > .button { width: 100%; white-space: normal; }
   .shortlist-advice-card { padding: 12px; }
 }
+
+.shortlist-drawer-content { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 20px; margin: 0; }
+.shortlist-drawer .shortlist-advice-grid, .shortlist-drawer .shortlist-notes { grid-template-columns: minmax(0, 1fr); }
+.shortlist-drawer form > .button { width: 100%; white-space: normal; }
+@media (max-width: 480px) { .shortlist-drawer-content { padding: 16px; } }
