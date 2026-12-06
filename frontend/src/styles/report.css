@@ -409,3 +409,28 @@ body:has(.assistant-drawer[open]) { overflow: hidden; }
 .interior-gallery figcaption { display: grid; gap: 5px; margin-top: 10px; font-size: .8rem; line-height: 1.6; }
 .interior-gallery figcaption small { color: var(--muted); }
 .gallery-controls { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: .8rem; }
+
+/* "Getting better or worse?": problems per 12-month period. */
+.trend-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.trend-table th, .trend-table td { padding: 7px 4px; text-align: center; vertical-align: bottom; }
+.trend-table thead th { color: var(--muted); font-size: .68rem; font-weight: 600; white-space: nowrap; }
+.trend-table tbody th { text-align: left; font-weight: 650; white-space: nowrap; vertical-align: middle; }
+.trend-table tbody th svg { color: #5c5651; vertical-align: -2px; margin-right: 3px; }
+.trend-table tbody tr + tr > * { border-top: 1px solid #eeeae7; }
+.trend-bar { display: flex; align-items: flex-end; justify-content: center; height: 34px; }
+.trend-bar > span { width: 22px; border-radius: 4px 4px 1px 1px; background: #8fb8a6; }
+.trend-table tbody td:nth-child(4) .trend-bar > span { background: var(--green); }
+.trend-table td.incomplete .trend-bar > span { background: repeating-linear-gradient(135deg, #c9c3be 0 3px, #ece8e5 3px 6px); }
+.trend-count { display: block; margin-top: 3px; font-weight: 700; color: #3d3733; }
+.trend-table td.incomplete .trend-count { color: var(--muted); font-weight: 600; }
+.trend-table td:last-child { vertical-align: middle; }
+.trend-verdict { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; color: #4d4641; background: #f1efed; }
+.verdict-worse { color: #7a2e0e; background: #fde7d6; }
+.verdict-better { color: #14532d; background: #d7f0de; }
+.verdict-none, .verdict-unclear { font-weight: 600; color: var(--muted); }
+@media (max-width: 640px) {
+  .trend-table thead th { font-size: .6rem; white-space: normal; }
+  .trend-table tbody th { white-space: normal; font-size: .74rem; }
+  .trend-bar > span { width: 16px; }
+  .trend-verdict { white-space: normal; }
+}
