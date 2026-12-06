@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ArrowUpRight, ChevronRight, Clock3, Info, MapPin } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useRequest } from '../app/useRequest'
@@ -8,7 +8,8 @@ import { DiscoveryPriorityReminder, RecentDiscoveryRating } from '../components/
 import { GradeRows, SourceLabel } from '../components/Grades'
 import { RecentIssues } from '../components/RecentIssues'
 import { BuildingActions, EmptyState, ErrorPanel, Skeleton } from '../components/ui'
-import { formatDate, locality, type BuildingReport } from '../domain'
+import { formatDate, locality, type BuildingReport, type GradeCategory } from '../domain'
+import { OpenNow } from '../components/OpenNow'
 import { ReportLoading } from '../components/ReportLoading'
 import { InteriorGallery } from '../components/InteriorGallery'
 import { AtAGlance } from '../components/AtAGlance'
@@ -35,6 +36,11 @@ export default function BuildingReportPage() {
 function Report({ report }: { report: BuildingReport }) {
   const { assistant, housing } = useWorkspace()
   const { building, checkedAt, grades, issues, coverage, changes, nearby } = report
+  const [openCategory, setOpenCategory] = useState<GradeCategory | null>(null)
+  const showRecords = (category: GradeCategory) => {
+    setOpenCategory(category)
+    requestAnimationFrame(() => document.getElementById('grade-' + category)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   return <div className="container report-page">
     <nav aria-label="Breadcrumb" className="breadcrumbs">
       <Link to="/search">Search results</Link><ChevronRight size={13} /><span>{building.borough}</span>
@@ -50,6 +56,7 @@ function Report({ report }: { report: BuildingReport }) {
           {building.built && <span>Built {building.built}</span>}
           <span><Clock3 size={14} /> {building.sample ? 'Sample update' : 'Records checked'} {formatDate(checkedAt)}</span>
         </div>
+        <OpenNow issues={issues} onSelect={showRecords} />
       </div>
       <BuildingActions building={building} />
     </div>
@@ -61,7 +68,7 @@ function Report({ report }: { report: BuildingReport }) {
         <div className="panel-heading"><h2 id="grades-title">Building grades</h2>
           <span>{building.sample ? 'Sample building evaluation' : report.confidence}</span></div>
         <p className="section-intro">Select a category to see records.</p>
-        <GradeRows grades={grades} issues={issues} checkedAt={checkedAt} />
+        <GradeRows grades={grades} issues={issues} checkedAt={checkedAt} selected={openCategory} onSelect={setOpenCategory} />
         <p className="grade-footnote"><Info size={15} /> Grades depend on available records. Complaints may be unverified.</p>
       </section>
       <aside className="neighborhood-column" aria-label="Neighborhood and changes">

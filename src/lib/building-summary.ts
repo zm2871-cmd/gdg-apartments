@@ -4,22 +4,17 @@ import {GoogleGenAI} from '@google/genai';
 import {SHARED_AI_RULES} from './ai-rules';
 import {z} from 'zod';
 import {reportContext} from './building-advice';
-import {categories, labels, type Report} from './domain';
+import {type Report} from './domain';
+import {factsSummary, renterFacts} from './renter-facts';
 
 const output = z.object({summary: z.string().trim().min(20).max(1400)});
 export type BuildingSummary = {summary: string; fallback: boolean};
 const cache = new Map<string, {value: BuildingSummary; expires: number}>();
 const pending = new Map<string, Promise<BuildingSummary>>();
-const VERSION = 'summary-v2';
+const VERSION = 'summary-v3';
 
 export function fallbackSummary(report: Report): string {
-  const own = report.records.filter(record => record.scope !== 'nearby');
-  const findings = categories.flatMap(category => {
-    const records = own.filter(record => record.category === category);
-    return records.length ? [`${labels[category]}: ${records.length} building or tax-lot record${records.length === 1 ? '' : 's'}`] : [];
-  });
-  const nearby = report.records.filter(record => record.scope === 'nearby').length;
-  return `${findings.length ? findings.join('; ') + '.' : 'No building or tax-lot records returned; this does not establish that there are no issues.'}${nearby ? ` ${nearby} nearby records provide neighborhood context, not proof of building conditions.` : ''} ${report.coverage.some(source => source.status !== 'ok') ? 'Some sources are incomplete or unavailable.' : 'Public records may lag current conditions.'} Current conditions and repairs are unverified.`;
+  return factsSummary(renterFacts(report));
 }
 
 async function generate(report: Report): Promise<BuildingSummary> {
@@ -27,14 +22,16 @@ async function generate(report: Report): Promise<BuildingSummary> {
     try {
       const response = await new GoogleGenAI({apiKey: process.env.GEMINI_API_KEY}).models.generateContent({
         model: 'gemini-3.5-flash-lite',
-        contents: JSON.stringify(reportContext(report)),
+        contents: JSON.stringify({renterFacts: renterFacts(report), ...reportContext(report)}),
         config: {
           httpOptions: {timeout: 20000},
           responseMimeType: 'application/json',
           responseJsonSchema: {type: 'object', properties: {summary: {type: 'string'}}, required: ['summary']},
           systemInstruction: `${SHARED_AI_RULES}
 
-Write a concise At a glance summary of this NYC building report in 60–100 words, as plain text without Markdown. Return JSON with a summary string. Highlight supported strengths, concerns, and notable findings; if no strength is established, do not invent one. Distinguish complaints, violations, inspections and filings. Preserve building, tax-lot and nearby scope. Nearby noise is neighborhood context, not a condition of the building or unit. Take any counts only from the supplied counts by record type; do not equate record counts with severity or comparative risk. Do not infer safety, quietness, absence of problems, completed repairs or current conditions from few records or positive flags. Mention relevant incomplete coverage or omitted records briefly. Do not infer apartment interiors. Keep text simple, readable, and neutral.`,
+Write the At a glance summary of this NYC building for a renter deciding whether to apply: 2 to 4 short sentences, 40 to 80 words, plain text without Markdown. Return JSON with a summary string.
+Lead with what the renter should watch for: problems still open, then the most frequent problems in the past year and whether that is up or down from the year before. Take every number from renterFacts; never count records yourself. Then, briefly, name problem types with no records in the past year without claiming there are none. Keep building and nearby records separate: nearby noise describes the area, never this building or unit.
+Use everyday words such as repair problems, pest problems, heat or hot water problems. Never mention agency or dataset names (HPD, DOHMH, 311), record kinds, tax lots, truncation, coverage or "records indicate". If renterFacts.uncheckable is not empty, say in a few words what we couldn't check. Do not add strengths that the data does not support, and do not add a disclaimer: the page already shows one.`,
         },
       });
       const result = output.safeParse(JSON.parse(response.text ?? 'null'));

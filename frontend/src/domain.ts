@@ -54,6 +54,8 @@ export type Issue = {
   description: string
   scope: 'building' | 'tax_lot' | 'nearby'
   position?: Coordinates
+  /** False when the record found no problem, e.g. a passed inspection. Missing means it did. */
+  problem?: boolean
 }
 export type NearbyMarker = {
   id: string
