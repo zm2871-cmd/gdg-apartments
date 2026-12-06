@@ -34,8 +34,14 @@ export function BuildingImagery({ building }: { building: Building }) {
 
   async function load(point: StreetViewpoint) {
     setLoading(true)
-    const view = await housing.getStreetViewpoint?.(building.id).catch(() => point)
-    setManualEmbed(streetViewEmbed(view ?? point))
+    // Stand on the building's own street. Retry once after a short wait: the first lookup after a
+    // deploy, or while the city briefly refuses requests, can fail even though the next one works.
+    let view = point
+    for (let attempt = 0; housing.getStreetViewpoint && attempt < 2; attempt++) {
+      try { view = await housing.getStreetViewpoint(building.id); break }
+      catch { if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 1500)) }
+    }
+    setManualEmbed(streetViewEmbed(view))
     setLoading(false)
   }
 

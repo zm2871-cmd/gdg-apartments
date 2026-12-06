@@ -133,12 +133,18 @@ test('landlord panel keeps the owner when other buildings fail and says when the
   await expect(panel.getByText(/No HPD registration found/)).toBeVisible()
 })
 
-test('Street View falls back to the building point when the street lookup fails', async ({page}) => {
+for (const [name, answers, src, calls] of [
+  ['retries once when the street lookup fails, then stands on the street', [503, 200], 'https://www.google.com/maps/embed?pb=!6m7!1m6!2m2!1d40.6995!2d-73.9001!3f23!4f0!5f1', 2],
+  ['falls back to the building point when the street lookup fails twice', [503, 503], 'https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d40.7!2d-73.9!4f0!5f1', 2],
+] as const) test('Street View ' + name, async ({page}) => {
   const id = 'nyc-123456789012345678901234'
   await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}))
   await page.route('**/api/ai/summary', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
   await page.route('**/api/buildings/' + id + '/landlord', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
-  await page.route('**/api/buildings/' + id + '/street-view', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
+  let viewpointRequests = 0
+  await page.route('**/api/buildings/' + id + '/street-view', route => answers[viewpointRequests++] === 200
+    ? route.fulfill({json: {lat: 40.6995, lng: -73.9001, heading: 23.4}})
+    : route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
   await page.route('https://www.google.com/maps/embed**', route => route.fulfill({contentType: 'text/html', body: '<p>panorama</p>'}))
   await page.route('**/api/buildings/' + id, route => route.fulfill({json: {
     identity: {id, address: 'Test building', borough: 'Queens', confidence: 'building', lat: 40.7, lng: -73.9},
@@ -160,5 +166,6 @@ test('Street View falls back to the building point when the street lookup fails'
   })
   const imagery = page.getByRole('region', {name: 'Street-level view'})
   await imagery.getByRole('button', {name: 'Load Street View'}).click()
-  await expect(imagery.locator('iframe')).toHaveAttribute('src', 'https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d40.7!2d-73.9!4f0!5f1')
+  await expect(imagery.locator('iframe')).toHaveAttribute('src', src)
+  expect(viewpointRequests).toBe(calls)
 })
