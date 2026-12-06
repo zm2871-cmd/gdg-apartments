@@ -85,6 +85,13 @@ test('live report shows readable building records first, says when noise data fa
   await expect(page.getByText('Nearby noise data is unavailable right now. Try again later.')).toBeVisible()
   await expect(page.getByText('No mapped issues for this filter.')).toHaveCount(0)
   await expect(page.getByRole('heading', {name: 'What changed?'})).toHaveCount(0)
+
+  // Street View loads without a Maps key, at the building's coordinates, only when asked.
+  await page.route('https://www.google.com/maps/embed**', route => route.fulfill({contentType: 'text/html', body: '<p>panorama</p>'}))
+  const imagery = page.getByRole('region', {name: 'Street-level view'})
+  await expect(imagery.locator('iframe')).toHaveCount(0)
+  await imagery.getByRole('button', {name: 'Load Street View'}).click()
+  await expect(imagery.locator('iframe')).toHaveAttribute('src', 'https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d40.7!2d-73.9!4f0!5f1')
 })
 
 test('landlord panel keeps the owner when other buildings fail and says when there is no registration', async ({page}) => {
