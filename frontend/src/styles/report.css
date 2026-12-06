@@ -434,3 +434,16 @@ body:has(.assistant-drawer[open]) { overflow: hidden; }
   .trend-bar > span { width: 16px; }
   .trend-verdict { white-space: normal; }
 }
+
+/* "Who runs this building?" */
+.landlord-contacts { display: grid; gap: 9px; margin: 12px 0 8px; font-size: .84rem; }
+.landlord-contacts dt { color: var(--muted); font-size: .72rem; font-weight: 600; }
+.landlord-contacts dd { margin: 1px 0 0; font-weight: 650; color: #2f2a27; overflow-wrap: anywhere; }
+.landlord-warning { display: inline-flex; align-items: center; gap: 5px; color: #8a3b12; }
+.landlord-portfolio { margin-top: 12px; padding-top: 12px; border-top: 1px solid #eeeae7; font-size: .82rem; color: #4d4641; }
+.landlord-portfolio h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: .84rem; color: #2f2a27; }
+.landlord-portfolio p { margin: 0; line-height: 1.45; }
+.landlord-others { margin: 9px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.landlord-others li { display: flex; justify-content: space-between; gap: 10px; font-size: .78rem; }
+.landlord-others li strong { flex: 0 0 auto; color: #3d3733; }
+.landlord-note { margin: 10px 0 0; color: var(--muted); font-size: .74rem; line-height: 1.4; }
