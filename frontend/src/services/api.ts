@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   categories, type Building, type BuildingReport, type CategoryWeights, type Coverage, type Grade, type GradeCategory,
-  type Issue, type Landlord, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdviceInput,
+  type Issue, type Landlord, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdviceInput, type StreetViewpoint,
 } from '../domain'
 import { ServiceError, type AccountProfile, type HousingDataProvider, type SavedAdapter, type SavedComparison, type AssistantService } from './contracts'
 import { validatePreferences, weightsSchema } from './preferences'
@@ -249,6 +249,12 @@ export class ApiHousingDataProvider implements HousingDataProvider {
         others: z.array(z.object({ address: z.string().max(200), borough: z.string().max(40), openViolations: z.number().int().nonnegative() })).max(10),
       }).nullable().optional(),
       checkedAt: date, sources: z.array(z.string()).max(5),
+    }), { signal })
+  }
+
+  async getStreetViewpoint(buildingId: string, signal?: AbortSignal): Promise<StreetViewpoint> {
+    return this.client.request(`/buildings/${encodeURIComponent(buildingId)}/street-view`, z.object({
+      lat: z.number().min(40.4).max(41), lng: z.number().min(-74.3).max(-73.6), heading: z.number().min(0).max(360).optional(),
     }), { signal })
   }
 

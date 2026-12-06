@@ -86,12 +86,15 @@ test('live report shows readable building records first, says when noise data fa
   await expect(page.getByText('No mapped issues for this filter.')).toHaveCount(0)
   await expect(page.getByRole('heading', {name: 'What changed?'})).toHaveCount(0)
 
-  // Street View loads without a Maps key, at the building's coordinates, only when asked.
+  // Street View loads only when asked, without a Maps key, standing on the building's street and facing it.
   await page.route('https://www.google.com/maps/embed**', route => route.fulfill({contentType: 'text/html', body: '<p>panorama</p>'}))
+  let viewpointRequests = 0
+  await page.route('**/api/buildings/' + id + '/street-view', route => { viewpointRequests++; return route.fulfill({json: {lat: 40.6995, lng: -73.9001, heading: 23.4}}) })
   const imagery = page.getByRole('region', {name: 'Street-level view'})
   await expect(imagery.locator('iframe')).toHaveCount(0)
+  expect(viewpointRequests).toBe(0)
   await imagery.getByRole('button', {name: 'Load Street View'}).click()
-  await expect(imagery.locator('iframe')).toHaveAttribute('src', 'https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d40.7!2d-73.9!4f0!5f1')
+  await expect(imagery.locator('iframe')).toHaveAttribute('src', 'https://www.google.com/maps/embed?pb=!6m7!1m6!2m2!1d40.6995!2d-73.9001!3f23!4f0!5f1')
 })
 
 test('landlord panel keeps the owner when other buildings fail and says when there is no registration', async ({page}) => {
@@ -128,4 +131,34 @@ test('landlord panel keeps the owner when other buildings fail and says when the
   landlord = {registered: false, checkedAt: '2026-11-01T00:00:00Z', sources: []}
   await mount()
   await expect(panel.getByText(/No HPD registration found/)).toBeVisible()
+})
+
+test('Street View falls back to the building point when the street lookup fails', async ({page}) => {
+  const id = 'nyc-123456789012345678901234'
+  await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}))
+  await page.route('**/api/ai/summary', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
+  await page.route('**/api/buildings/' + id + '/landlord', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
+  await page.route('**/api/buildings/' + id + '/street-view', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
+  await page.route('https://www.google.com/maps/embed**', route => route.fulfill({contentType: 'text/html', body: '<p>panorama</p>'}))
+  await page.route('**/api/buildings/' + id, route => route.fulfill({json: {
+    identity: {id, address: 'Test building', borough: 'Queens', confidence: 'building', lat: 40.7, lng: -73.9},
+    checkedAt: '2026-11-01', demo: false, scores: [], records: [], coverage: [],
+  }}))
+  await page.goto('/building/' + id)
+  await page.evaluate(async () => {
+    // @ts-expect-error Vite browser module.
+    const {default: {createElement}} = await import('/node_modules/.vite/deps/react.js')
+    // @ts-expect-error Vite browser module.
+    const {default: {createRoot}} = await import('/node_modules/.vite/deps/react-dom_client.js')
+    // @ts-expect-error Vite source module.
+    const {default: App} = await import('/src/app/App.tsx')
+    // @ts-expect-error Vite source module.
+    const {createServices} = await import('/src/services/runtime.ts')
+    const services = createServices({VITE_DATA_PROVIDER: 'api', VITE_API_BASE_URL: '/api'}, localStorage)
+    const container = document.createElement('div'); document.body.replaceChildren(container)
+    createRoot(container).render(createElement(App, {services}))
+  })
+  const imagery = page.getByRole('region', {name: 'Street-level view'})
+  await imagery.getByRole('button', {name: 'Load Street View'}).click()
+  await expect(imagery.locator('iframe')).toHaveAttribute('src', 'https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d40.7!2d-73.9!4f0!5f1')
 })

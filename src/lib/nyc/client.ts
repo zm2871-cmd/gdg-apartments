@@ -43,6 +43,7 @@ const columns: Record<Source, string> = {
   requests: complaintColumns,
   noise: complaintColumns,
   pluto: 'unitsres,numbldgs',
+  centerline: 'full_street_name,l_low_hn,l_high_hn,r_low_hn,r_high_hn,the_geom',
 };
 
 export async function soda(source: Source, where: string, limit = 200, order = ':id', signal?: AbortSignal) {

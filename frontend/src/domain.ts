@@ -58,6 +58,8 @@ export type Issue = {
   problem?: boolean
 }
 /** Who runs a building, from its HPD registration. */
+/** Where Street View should stand: on the building's own street, facing the building. */
+export type StreetViewpoint = { lat: number; lng: number; heading?: number }
 export type LandlordContact = { name: string; kind: 'company' | 'person' }
 export type Landlord = {
   registered: boolean
