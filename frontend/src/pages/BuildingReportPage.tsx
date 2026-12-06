@@ -16,6 +16,7 @@ import { ReportLoading } from '../components/ReportLoading'
 import { InteriorGallery } from '../components/InteriorGallery'
 import { AtAGlance } from '../components/AtAGlance'
 import { BuildingImagery } from '../components/BuildingImagery'
+import { OverallRating } from '../components/OverallRating'
 import { LandlordQuestions } from '../components/LandlordQuestions'
 import { ServiceError } from '../services/contracts'
 
@@ -78,6 +79,7 @@ function Report({ report }: { report: BuildingReport }) {
           <NeighborhoodMap building={building} markers={nearby}
             noiseUnavailable={grades.find(grade => grade.category === 'noise')?.coverage === 'unavailable'} />
         </Suspense>
+        <OverallRating report={report} />
         <LandlordPanel building={building} />
         <BuildingImagery key={building.id} building={building} />
         <InteriorGallery key={building.id + '-photos'} photos={report.interiorPhotos} />

@@ -6,7 +6,7 @@ JSON success values are plain objects. Errors use `{ "error": { "code": "SOURCE_
 |---|---|
 | GET /api/address/autocomplete?q= | 3–120 characters; `{candidates: Identity[]}` max 8 |
 | GET /api/address/resolve?q= | Exact candidate label re-resolved via GeoSearch; stores canonical identity |
-| GET /api/buildings/:id | Report with identity, records, coverage, scores, checkedAt, demo |
+| GET /api/buildings/:id | Report with identity, records, coverage, scores, checkedAt, demo, and a standard Discovery `overallRating` when the report's evidence supports it |
 | GET /api/buildings/:id/records | category optional, numeric cursor and limit 1–100; `{records,nextCursor}` |
 | GET /api/buildings/:id/trends?window=12 | Window 3/12/36; month counts plus coverage and caveat |
 | POST /api/compare | `{ids:[2–3 unique IDs],weights:{pests,bedbugs,heat,maintenance,noise}}`; scores only shared eligible categories |

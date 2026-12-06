@@ -139,3 +139,64 @@ test('Map keeps its controls available during a property service outage and can 
   await notice.getByRole('button',{name:'Try again'}).click();
   await expect(page.getByRole('heading',{name:'No matching properties'})).toBeVisible();
 });
+
+for (const width of [1440, 390]) {
+  test(`report rating and Street View at ${width}px`, async ({page}, testInfo) => {
+    await page.setViewportSize({width, height: 900});
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    const id = 'nyc-123456789012345678901234';
+    let verified = true;
+    await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}));
+    await page.route('**/api/buildings/' + id + '/landlord', route => route.fulfill({json: {
+      registered: false, checkedAt: '2026-12-01', sources: [],
+    }}));
+    await page.route('**/api/buildings/' + id, route => route.fulfill({json: {
+      identity: {id, address: '120 Broadway, Manhattan, NY', borough: 'Manhattan',
+        lat: 40.708, lng: -74.01, confidence: verified ? 'building' : 'tax_lot'},
+      checkedAt: '2026-12-01', demo: false, records: [], coverage: [], scores: [],
+      overallRating: verified ? {score: 84.3, confidence: 0.86, categories: [
+        {category: 'maintenance', score: 94}, {category: 'safety', score: 72},
+      ]} : null,
+    }}));
+    await page.route('https://www.google.com/maps/embed/v1/streetview?**', route =>
+      route.fulfill({status: 503, contentType: 'text/html', body: '<p>Street View provider unavailable</p>'}));
+    await page.goto('/building/' + id);
+
+    const rating = page.getByRole('region', {name: 'Overall rating'});
+    await expect(rating.getByRole('img', {name: 'Grade B'})).toBeVisible();
+    await expect(rating).toContainText('84 / 100');
+    await expect(rating).toContainText('86% confidence');
+    await expect(rating).toContainText('StrongestMaintenance');
+    await expect(rating).toContainText('WeakestSafety');
+    await expect(page.getByRole('heading', {name: 'What’s nearby?'})).toBeVisible();
+    expect(await rating.evaluate(element => [
+      element.previousElementSibling?.querySelector('h2')?.textContent,
+      element.nextElementSibling?.querySelector('h2')?.textContent,
+    ])).toEqual(['What’s nearby?', 'Who runs this building?']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    const imagery = page.getByRole('region', {name: 'Street-level view'});
+    const streetView = imagery.getByRole('link', {name: 'Open Street View'});
+    await streetView.focus();
+    await expect(streetView).toBeFocused();
+    await expect(streetView).toHaveAttribute('href', /viewpoint=40\.708%2C-74\.01/);
+    if (process.env.VITE_GOOGLE_MAPS_EMBED_KEY) {
+      const frame = imagery.locator('iframe');
+      await expect(frame).toHaveAttribute('src', /location=40\.708%2C-74\.01&source=outdoor&radius=25/);
+      await expect(frame).toHaveAttribute('loading', 'lazy');
+      await expect(frame.contentFrame().getByText('Street View provider unavailable')).toBeVisible();
+    } else {
+      await expect(imagery.getByText('An inline preview is unavailable.')).toBeVisible();
+    }
+    await rating.screenshot({path: testInfo.outputPath('overall-rating.png')});
+    await imagery.screenshot({path: testInfo.outputPath('street-view.png')});
+
+    verified = false;
+    await page.reload();
+    await expect(rating).toContainText('Unrated.');
+    await expect(rating.getByRole('img')).toHaveCount(0);
+    await expect(imagery.locator('iframe')).toHaveCount(0);
+    await expect(imagery.getByText(/building location is approximate/)).toBeVisible();
+    await expect(streetView).toBeVisible();
+  });
+}

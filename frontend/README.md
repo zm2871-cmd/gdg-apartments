@@ -153,7 +153,7 @@ On click, `/api/buildings/:id/street-view` moves the point onto the building's o
 NYC street centerlines (`inkn-q76z`) and faces it toward the building, because lot centers can
 otherwise pick up a nearby shop's indoor 360° photo. If that lookup fails, the building point is used.
 Optionally set `VITE_GOOGLE_MAPS_EMBED_KEY` to a **browser-visible**, referrer-restricted key
-with only Maps Embed API enabled, then rebuild the frontend, to use the official Embed API instead. Do not reuse a server key or `GEMINI_API_KEY`. The Next.js CSP
+with only Maps Embed API enabled, then rebuild the frontend. The official outdoor panorama then loads automatically for verified building coordinates. Do not reuse a server key or `GEMINI_API_KEY`. The Next.js CSP
 allows Maps frames from `https://www.google.com`. Google may show a nearby panorama,
 not the exact facade; coverage and capture dates vary. Iframe provider errors cannot
 always be detected cross-origin, so the external Street View link remains available.

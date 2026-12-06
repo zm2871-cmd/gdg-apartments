@@ -8,6 +8,7 @@ import { validatePreferences, weightsSchema } from './preferences'
 import { cleanRecordText } from '../lib/record-text'
 import { MockHousingDataProvider } from './mock'
 import { shortlistRequest } from './shortlist'
+import { DISCOVERY_CATEGORIES } from '../../../shared/discovery'
 
 const category = z.enum(categories)
 const id = z.string().min(1).max(150)
@@ -41,6 +42,11 @@ const reportSchema = z.object({
   // Malformed/unverified photo metadata must not prevent the public report loading.
   interiorPhotos: z.array(z.unknown()).optional(),
   identity, records: z.array(evidence), coverage: z.array(sourceCoverage), checkedAt: date, demo: z.boolean(),
+  overallRating: z.object({
+    score: z.number().min(0).max(100),
+    confidence: z.number().min(0).max(1),
+    categories: z.array(z.object({category: z.enum(DISCOVERY_CATEGORIES), score: z.number().min(0).max(100)})),
+  }).nullish(),
   scores: z.array(z.object({
     category, grade: letter.nullable(), count: z.number().int().nonnegative(), explanation: z.string(),
   })),
@@ -186,7 +192,8 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
       return [parsed.data]
     }),
     building: mapBuilding(value.identity, value.demo), checkedAt: value.checkedAt,
-    summary: null, grades, overall: null, issues, coverage, confidence: matchLabels[value.identity.confidence],
+    summary: null, grades, overall: null, overallRating: value.demo ? null : value.overallRating, issues, coverage,
+    confidence: matchLabels[value.identity.confidence],
     nearby: issues.flatMap(issue => issue.scope === 'nearby' && issue.position ?
       [{ ...issue, point: { kind: 'geographic' as const, ...issue.position } }] : []),
     changes: null, questions: null,

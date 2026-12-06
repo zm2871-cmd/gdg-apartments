@@ -18,7 +18,7 @@ export function streetViewEmbed(view: StreetViewpoint, key?: string) {
 
 export function BuildingImagery({ building }: { building: Building }) {
   const housing: HousingDataProvider = useWorkspace().housing
-  const [embed, setEmbed] = useState<string>()
+  const [manualEmbed, setManualEmbed] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const position = validCoordinates(building.position) ? building.position : undefined
@@ -26,27 +26,30 @@ export function BuildingImagery({ building }: { building: Building }) {
   const streetView = position ? 'https://www.google.com/maps/@?' + new URLSearchParams({
     api: '1', map_action: 'pano', viewpoint: `${position.lat},${position.lng}`,
   }) : undefined
+  const verified = building.match === 'building'
+  const embed = key && position && verified ? streetViewEmbed(position, key) : manualEmbed
 
   // Nothing to show for sample addresses or buildings without a location, so leave the box out.
-  if (building.sample || !position || !streetView) return null
+  if (building.sample || !streetView) return null
 
-  async function load() {
+  async function load(point: StreetViewpoint) {
     setLoading(true)
-    // Building coordinates are often mid-lot, where the nearest panorama can be a shop's indoor photo.
-    // Stand on the building's own street instead; if that lookup fails, use the building point.
-    let view: StreetViewpoint = position!
-    try { if (housing.getStreetViewpoint) view = await housing.getStreetViewpoint(building.id) } catch { /* use the building point */ }
-    setEmbed(streetViewEmbed(view, key))
+    const view = await housing.getStreetViewpoint?.(building.id).catch(() => point)
+    setManualEmbed(streetViewEmbed(view ?? point))
     setLoading(false)
   }
 
   return <section className="panel building-imagery" aria-labelledby="imagery-title">
     <h2 id="imagery-title">Street-level view</h2>
-    {embed && !failed ? <iframe className="street-view-frame" title={'Street View near ' + building.address}
+    {embed && !failed ? <iframe className="street-view-frame" title={'Google Street View near ' + building.address}
       src={embed} loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onError={() => setFailed(true)} />
-      : <div className="imagery-placeholder"><Camera size={26} aria-hidden="true" /><p>{failed ? 'Could not load Street View.' : 'See the street near this building.'}</p></div>}
-    {!embed && <button className="button secondary" disabled={loading} onClick={() => void load()}>{loading ? 'Finding the street…' : 'Load Street View'}</button>}
-    <a className="text-link" href={streetView} target="_blank" rel="noopener noreferrer">Open Street View <ExternalLink size={14} /></a>
-    <p className="imagery-note">Street View may show a nearby location or older images. Check the address. It does not show interiors.</p>
+      : <p className="imagery-unavailable"><Camera size={17} aria-hidden="true" />
+        {verified ? 'An inline preview is unavailable.' : 'The building location is approximate. Check the address in Street View.'}</p>}
+    {!key && position && verified && !manualEmbed &&
+      <button className="button secondary" disabled={loading} onClick={() => void load(position)}>
+        {loading ? 'Finding the street…' : 'Load Street View'}
+      </button>}
+    <a className="text-link" href={streetView} target="_blank" rel="noopener noreferrer">Open Street View <ExternalLink size={14} aria-hidden="true" /></a>
+    {verified && <p className="imagery-note">Google Street View may show an older image or a nearby location. Check the address.</p>}
   </section>
 }

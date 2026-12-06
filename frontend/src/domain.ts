@@ -1,3 +1,5 @@
+import type { DiscoveryCategory } from '../../shared/discovery'
+
 export const categories = ['maintenance', 'heat', 'pests', 'bedbugs', 'noise'] as const
 export type GradeCategory = typeof categories[number]
 export const categoryLabels: Record<GradeCategory, string> = {
@@ -98,6 +100,11 @@ export type BuildingReport = {
   summary: string | null
   grades: Grade[]
   overall: Letter | null
+  overallRating?: {
+    score: number
+    confidence: number
+    categories: { category: DiscoveryCategory; score: number }[]
+  } | null
   issues: Issue[]
   coverage: Coverage[]
   confidence: string
