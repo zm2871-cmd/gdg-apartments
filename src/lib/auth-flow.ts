@@ -47,16 +47,15 @@ export const newPassword = z.string().max(maxPasswordBytes)
   })
   .refine(value => passwordBytes(value) <= maxPasswordBytes, {message: 'Use 72 bytes or fewer.'});
 const email = z.string().trim().max(254).pipe(z.email()).transform(value => value.toLowerCase());
-const captcha = z.string().min(1).max(2048).optional();
 const destination = z.string().max(2048).optional();
 export const authSchema = z.discriminatedUnion('action', [
-  z.object({action: z.literal('register'), email, password: newPassword, confirmation: z.string().max(256), captcha, destination})
+  z.object({action: z.literal('register'), email, password: newPassword, confirmation: z.string().max(256), destination})
     .refine(value => value.password === value.confirmation, {path: ['confirmation']}),
-  z.object({action: z.literal('login'), email, password: z.string().min(1).max(256), captcha, destination}),
-  z.object({action: z.literal('verify'), email, code: z.string().regex(/^\d{6}$/), captcha, destination}),
-  z.object({action: z.literal('resend'), email, captcha, destination}),
-  z.object({action: z.literal('recover'), email, captcha, destination}),
-  z.object({action: z.literal('oauth'), captcha, destination}),
+  z.object({action: z.literal('login'), email, password: z.string().min(1).max(256), destination}),
+  z.object({action: z.literal('verify'), email, code: z.string().regex(/^\d{6}$/), destination}),
+  z.object({action: z.literal('resend'), email, destination}),
+  z.object({action: z.literal('recover'), email, destination}),
+  z.object({action: z.literal('oauth'), destination}),
   z.object({action: z.literal('update'), password: newPassword, confirmation: z.string().max(256), destination})
     .refine(value => value.password === value.confirmation, {path: ['confirmation']}),
 ]);

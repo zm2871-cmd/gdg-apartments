@@ -49,8 +49,8 @@ Example source outage coverage:
 - `POST /api/discovery` accepts a validated search scope, speed, filters and a request ID. The scope can include up to five distinct NYC boroughs in `scope.boroughs`. The existing `scope.borough` field still works. Candidate, area, progress and terminal events arrive as NDJSON. Area events can indicate `investigating` or `evaluated`. A signed continuation cursor describes completed work. Closing the connection cancels that subscriber.
 - `GET /api/discovery/areas` lists supported NYC geographic groupings. `GET /api/discovery/viewport` accepts a bounded viewport and zoom. `POST /api/discovery/viewport` resolves a visible tax lot into the report pipeline.
 - `GET /api/discovery/profile` and `PUT /api/discovery/profile` need a verified owner. Updates include the last known revision. A 409 contains the current revision and cloud priorities for explicit conflict resolution.
-- `POST /api/auth` accepts `register`, `login`, `verify`, `resend`, `recover`, `update`, and `oauth` operations. Email login, registration, recovery and resend use the provider CAPTCHA. OTP verification validates Turnstile before contacting Supabase. OAuth can require an adaptive challenge.
+- `POST /api/auth` accepts `register`, `login`, `verify`, `resend`, `recover`, `update`, and `oauth` operations. Email accounts still require verification before sign-in.
 - `POST /api/saved` accepts a comparison operation UUID for idempotent retries. Building saves are naturally idempotent by owner and building ID.
-- Quota failures use 429 and `Retry-After`. Adaptive challenges return the expected action. Retries supply a fresh `X-Turnstile-Token`.
+- Quota failures use 429 and `Retry-After`.
 
 Gemini credentials remain server-only. The AI routes use canonical server reports and return labeled deterministic fallbacks when generation is unavailable; see [Gemini integration](gemini-integration.md). The legacy `/api/advisor` endpoint has been removed.

@@ -1,16 +1,16 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {authSchema, isRecentRecovery, safeDestination, saveSchema} from '@/lib/auth-flow';
 import {ServiceError} from '@/lib/security';
 
-const {auth, protect, claimCaptchaToken, verifyTurnstile} = vi.hoisted(() => ({
+const {auth, protect} = vi.hoisted(() => ({
   auth: {
     getClaims: vi.fn(), updateUser: vi.fn(), signUp: vi.fn(), signOut: vi.fn(), verifyOtp: vi.fn(),
     resend: vi.fn(), signInWithOAuth: vi.fn(), exchangeCodeForSession: vi.fn(), signInWithPassword: vi.fn(),
   },
-  protect: vi.fn(), claimCaptchaToken: vi.fn(), verifyTurnstile: vi.fn(),
+  protect: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({session: async () => ({auth})}));
-vi.mock('@/lib/rate-limit', () => ({protect, claimCaptchaToken, verifyTurnstile}));
+vi.mock('@/lib/rate-limit', () => ({protect}));
 import {POST} from '@/app/api/auth/route';
 import {GET as callback} from '@/app/auth/callback/route';
 
@@ -26,9 +26,11 @@ const recoveryClaims = () => {
 };
 
 describe('authentication and intended saves', () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'synthetic-test-site-key');
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://home.example');
   });
 
@@ -57,43 +59,43 @@ describe('authentication and intended saves', () => {
     expect(authSchema.safeParse({action: 'login', email, password: 'oldpass'}).success).toBe(true);
   });
 
-  it('uses Supabase-confirmed signup with a one-time verification step and bounded provider token', async () => {
+  it('uses Supabase-confirmed signup without a CAPTCHA configuration in production', async () => {
     auth.signUp.mockResolvedValue({data: {session: null}, error: null});
-    const response = await POST(request({action: 'register', email, password, confirmation: password, captcha: 'test-token'}));
+    const response = await POST(request({action: 'register', email, password, confirmation: password}));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({message: expect.stringContaining('confirmation link or a six-digit code')});
-    expect(claimCaptchaToken).toHaveBeenCalledWith(expect.any(Request), 'test-token', 'register');
     expect(auth.signUp).toHaveBeenCalledWith({email, password, options: {
-      captchaToken: 'test-token', emailRedirectTo: 'https://home.example/auth/callback?next=%2F',
+      emailRedirectTo: 'https://home.example/auth/callback?next=%2F',
     }});
   });
 
-  it('requires the signup OTP and application-verified CAPTCHA before returning to the original page', async () => {
+  it('requires a valid signup OTP before returning to the original page', async () => {
     auth.verifyOtp.mockResolvedValue({data: {user: authUser, session: {}}, error: null});
-    const response = await POST(request({action: 'verify', email, code: '012345', captcha: 'test-token', destination: '/map#area'}));
+    const response = await POST(request({action: 'verify', email, code: '012345', destination: '/map#area'}));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({destination: '/map#area'});
-    expect(verifyTurnstile).toHaveBeenCalledWith(expect.any(Request), 'test-token', 'verify');
     expect(auth.verifyOtp).toHaveBeenCalledWith({email, token: '012345', type: 'email'});
   });
 
   it.each(['otp_expired', 'validation_failed'])('reports an unusable code without revealing account existence (%s)', async code => {
     auth.verifyOtp.mockResolvedValue({data: {user: null, session: null}, error: {code}});
-    const response = await POST(request({action: 'verify', email, code: '012345', captcha: 'test-token'}));
+    const response = await POST(request({action: 'verify', email, code: '012345'}));
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({error: {code: 'CODE_INVALID', message: expect.stringContaining('expired')}});
   });
 
-  it('rejects CAPTCHA failure before starting verification', async () => {
-    verifyTurnstile.mockRejectedValue(new ServiceError('CAPTCHA_INVALID', 403, 'Try again.'));
-    const response = await POST(request({action: 'verify', email, code: '012345', captcha: 'replayed'}));
-    expect(response.status).toBe(403);
-    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  it('signs in verified users in production without a CAPTCHA configuration', async () => {
+    auth.signInWithPassword.mockResolvedValue({data: {user: authUser, session: {}}, error: null});
+    const response = await POST(request({action: 'login', email, password, destination: '/saved'}));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({destination: '/saved'});
+    expect(protect).toHaveBeenCalledWith(expect.any(Request), 'login', {subject: email});
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({email, password});
   });
 
   it('honors both resend windows and the limiter’s Retry-After response', async () => {
     protect.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ServiceError('RATE_LIMIT', 429, 'Try later.', {retryAfter: 1200}));
-    const response = await POST(request({action: 'resend', email, captcha: 'test-token'}));
+    const response = await POST(request({action: 'resend', email}));
     expect(response.status).toBe(429);
     expect(response.headers.get('Retry-After')).toBe('1200');
     expect(protect.mock.calls.map(call => call[1])).toEqual(['verification-resend-minute', 'verification-resend-hour']);
@@ -102,10 +104,10 @@ describe('authentication and intended saves', () => {
 
   it('keeps the requested destination when resending the signup email', async () => {
     auth.resend.mockResolvedValue({error: null});
-    const response = await POST(request({action: 'resend', email, captcha: 'test-token', destination: '/saved'}));
+    const response = await POST(request({action: 'resend', email, destination: '/saved'}));
     expect(response.status).toBe(200);
     expect(auth.resend).toHaveBeenCalledWith({type: 'signup', email, options: {
-      captchaToken: 'test-token', emailRedirectTo: 'https://home.example/auth/callback?next=%2Fsaved',
+      emailRedirectTo: 'https://home.example/auth/callback?next=%2Fsaved',
     }});
   });
 

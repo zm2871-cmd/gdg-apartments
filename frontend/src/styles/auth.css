@@ -84,7 +84,5 @@ button.auth-link, .auth-context summary { min-height: 24px; align-content: cente
 .auth-dialog { width: min(448px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
 .auth-dialog::backdrop { background: rgb(6 43 36 / 48%); }
 .auth-dialog .auth-options { margin-top: 17px; }
-.auth-challenge { min-width: 0; }
-.auth-challenge > [aria-label] { max-width: 100%; }
 @media (max-width: 460px) { .auth-card { padding: 24px 20px; } }
 @media (prefers-reduced-motion: reduce) { .auth-spinner { animation: none; } }

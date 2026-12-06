@@ -4,9 +4,7 @@ import {Link, useLocation} from 'react-router-dom'
 import {useAuth} from '../app/AuthContext'
 import {browserCallbackPath, rememberDestination, safeDestination} from '../app/authNavigation'
 import {forgetSave, rememberSave, type SaveTarget} from '../app/saveIntent'
-import {ServiceError} from '../services/contracts'
 import {accountRequestErrorMessage} from '../services/auth'
-import Turnstile from './Turnstile'
 
 export default function SaveAccess({target, close}: {target: SaveTarget; close: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -15,9 +13,6 @@ export default function SaveAccess({target, close}: {target: SaveTarget; close: 
   const destination = safeDestination(location.pathname + location.search + location.hash)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const [challenge, setChallenge] = useState('')
-  const [token, setToken] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => { dialog.current?.showModal() }, [])
   function persist() {
@@ -27,7 +22,7 @@ export default function SaveAccess({target, close}: {target: SaveTarget; close: 
     setBusy(true)
     try {
       if (cookieAuth) {
-        const result = await cookieAuth.authOperation({action: 'oauth', destination, captcha: token || undefined})
+        const result = await cookieAuth.authOperation({action: 'oauth', destination})
         if (result.redirect) { persist(); window.location.assign(result.redirect) }
       } else {
         persist()
@@ -35,7 +30,6 @@ export default function SaveAccess({target, close}: {target: SaveTarget; close: 
         await auth.signInWithOAuth('google', window.location.origin + browserCallbackPath)
       }
     } catch (error) {
-      if (error instanceof ServiceError && error.action) {setChallenge(error.action); setToken(null); setAttempt(value => value + 1)}
       setNotice(accountRequestErrorMessage(error))
     } finally { setBusy(false) }
   }
@@ -47,8 +41,7 @@ export default function SaveAccess({target, close}: {target: SaveTarget; close: 
     <p>Use a verified account to keep this {target.kind === 'building' ? 'property' : 'comparison'}.</p>
     <div className="auth-options">
       {(cookieAuth || auth.available) && <>
-        <GoogleButton pending={busy} disabled={busy || (!!challenge && !token)} onClick={() => void google()} />
-        {challenge && <Turnstile key={attempt} action={challenge} onToken={setToken} />}
+        <GoogleButton pending={busy} disabled={busy} onClick={() => void google()} />
         <AuthDivider />
       </>}
       <Link className="button primary" to={'/signup?' + new URLSearchParams({next: destination})} onClick={persist}>Create account</Link>

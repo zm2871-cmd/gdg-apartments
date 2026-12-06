@@ -4,7 +4,6 @@ import {
   type Issue, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdviceInput,
 } from '../domain'
 import { ServiceError, type AccountProfile, type HousingDataProvider, type SavedAdapter, type SavedComparison, type AssistantService } from './contracts'
-import { getChallengeToken } from './securityChallenge'
 import { validatePreferences, weightsSchema } from './preferences'
 import { cleanRecordText } from '../lib/record-text'
 import { MockHousingDataProvider } from './mock'
@@ -102,23 +101,12 @@ export class ApiClient {
       if (token) headers.set('Authorization', 'Bearer ' + token)
     }
     request.signal?.throwIfAborted()
-    const send = () => this.fetcher(this.base + path, {
-      ...request, credentials: headers.has('Authorization') ? 'omit' : 'include', headers,
-    })
     try {
-      let response = await send()
-      if (path !== '/auth' && response.status === 403) {
-        const result = await response.clone().json().catch(() => null)
-        const action = result?.error?.action
-        if (typeof action === 'string' && ['CAPTCHA_REQUIRED', 'CAPTCHA_INVALID'].includes(result?.error?.code)) {
-          const token = await getChallengeToken(action, request.signal ?? undefined)
-          headers.set('X-Turnstile-Token', token)
-          response = await send()
-        }
-      }
-      return response
+      return await this.fetcher(this.base + path, {
+        ...request, credentials: headers.has('Authorization') ? 'omit' : 'include', headers,
+      })
     } catch (error) {
-      if (options.signal?.aborted || error instanceof Error && error.message.startsWith('Security')) throw error
+      if (options.signal?.aborted) throw error
       throw new ServiceError('The service is unreachable. Check your connection and try again.')
     }
   }

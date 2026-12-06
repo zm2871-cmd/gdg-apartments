@@ -140,6 +140,6 @@ Run `npm exec -- tsx scripts/refresh-featured.ts` locally and review `shared/fea
 
 The lazy canvas renderer uses matched footprint outlines and roof height. It presents an exterior massing model and omits façade details. A missing reliable footprint uses a labeled illustration. Homepage transitions and rotation make no source requests.
 
-Configure a [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) for the hosted domains. Put its site key in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and secret in `TURNSTILE_SECRET_KEY`. Configure the same provider secret in Supabase’s CAPTCHA settings. Use `TURNSTILE_ALLOWED_HOSTNAMES` if the widget needs more domains than the site URL. Test with an isolated provider configuration. Set host-level bot controls and restrict direct access around the trusted ingress where hosting supports it. Keep application quotas enabled at the origin.
+Keep Supabase Auth CAPTCHA protection disabled for this deployment. Application quotas remain enabled at the origin.
 
 Service windows and caps use `RATE_LIMIT_<SERVICE>_WINDOW`, `_GUEST`, `_MEMBER`, and `_GLOBAL`, with the service name in uppercase and underscores. The defaults are 30/60 autocomplete requests per minute, 60/120 cached reports, 10/20 uncached reports, 60/120 map loads, 10/30 quick discovery requests per hour, 3/10 comprehensive requests per hour, 1/2 concurrent discovery searches, and 10/30 assistant messages per hour. Infra budgets cover model and NYC-source work before it starts.

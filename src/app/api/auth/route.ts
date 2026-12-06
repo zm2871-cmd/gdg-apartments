@@ -1,6 +1,6 @@
 import {authSchema, isRecentRecovery, safeDestination} from '@/lib/auth-flow';
 import {session} from '@/lib/db';
-import {claimCaptchaToken, protect, verifyTurnstile} from '@/lib/rate-limit';
+import {protect} from '@/lib/rate-limit';
 import {guard, json, failure, readJson} from '@/lib/security';
 
 function origin(req: Request) {
@@ -13,7 +13,7 @@ function authError(code: string, message: string, status = 400) {
 
 function providerFailure(error: {code?: string; status?: number} | null) {
   if (error?.status === 429 || error?.code?.startsWith('over_')) throw new Error('RATE_LIMIT');
-  if (error?.code === 'captcha_failed') return authError('CAPTCHA_INVALID', 'The security check expired or failed. Please try again.', 403);
+  if (error?.code === 'captcha_failed') throw new Error('AUTH_UNAVAILABLE');
   if (error && error.status && error.status >= 500) throw new Error('AUTH_UNAVAILABLE');
   return null;
 }
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     callback.searchParams.set('next', destination);
     const subject = 'email' in input ? input.email : undefined;
     if (input.action === 'oauth') {
-      await protect(req, 'oauth', {token: input.captcha});
+      await protect(req, 'oauth');
       const {data, error} = await db.auth.signInWithOAuth({
         provider: 'google', options: {redirectTo: callback.toString(), skipBrowserRedirect: true},
       });
@@ -54,19 +54,10 @@ export async function POST(req: Request) {
     } else {
       await protect(req, input.action, {subject});
     }
-    if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) throw new Error('AUTH_UNAVAILABLE');
-    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !input.captcha) {
-      return json({error: {code: 'CAPTCHA_REQUIRED', message: 'Complete the security check to continue.', action: input.action}}, 403);
-    }
-    if (input.captcha) {
-      if (input.action === 'verify') await verifyTurnstile(req, input.captcha, 'verify');
-      else await claimCaptchaToken(req, input.captcha, input.action);
-    }
-    const options = {captchaToken: input.captcha};
     const verified = 'If this address needs verification, check your inbox for a confirmation link or a six-digit code.';
     switch (input.action) {
       case 'login': {
-        const {data, error} = await db.auth.signInWithPassword({email: input.email, password: input.password, options});
+        const {data, error} = await db.auth.signInWithPassword({email: input.email, password: input.password});
         if (error || !data.user?.email_confirmed_at || data.user.is_anonymous) {
           if (data.session) await db.auth.signOut({scope: 'local'});
           return providerFailure(error) ?? authError('LOGIN_FAILED', 'Unable to log in. Check your credentials and verify your email.');
@@ -75,7 +66,7 @@ export async function POST(req: Request) {
       }
       case 'register': {
         const {data, error} = await db.auth.signUp({
-          email: input.email, password: input.password, options: {...options, emailRedirectTo: callback.toString()},
+          email: input.email, password: input.password, options: {emailRedirectTo: callback.toString()},
         });
         const failureResponse = providerFailure(error);
         if (failureResponse) return failureResponse;
@@ -95,12 +86,12 @@ export async function POST(req: Request) {
       }
       case 'resend': {
         const {error} = await db.auth.resend({
-          type: 'signup', email: input.email, options: {...options, emailRedirectTo: callback.toString()},
+          type: 'signup', email: input.email, options: {emailRedirectTo: callback.toString()},
         });
         return providerFailure(error) ?? json({message: verified});
       }
       case 'recover': {
-        const {error} = await db.auth.resetPasswordForEmail(input.email, {...options, redirectTo: callback.toString()});
+        const {error} = await db.auth.resetPasswordForEmail(input.email, {redirectTo: callback.toString()});
         return providerFailure(error) ?? json({message: 'If this address can receive a reset link, check your inbox for the next step.'});
       }
     }

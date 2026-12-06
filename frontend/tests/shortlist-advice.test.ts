@@ -108,20 +108,12 @@ it('passes exact current UI weights even when local reranking uses default mode'
   await provider.explainShortlist({...input(),preferences});
   expect(JSON.parse(fetcher.mock.calls[0][1]!.body as string).weights).toEqual(preferences.weights);
 });
-it('retries a shared-budget challenge with a fresh token and preserves identity, weights and body',async()=>{
-  const {subscribeChallenges}=await import('../src/services/securityChallenge');
-  const headers:Headers[]=[];const bodies:unknown[]=[];
-  const fetcher=vi.fn<typeof fetch>().mockImplementation(async(_url,options)=>{
-    headers.push(new Headers(options?.headers));bodies.push(JSON.parse(options!.body as string));
-    return headers.length===1 ? Response.json({error:{code:'CAPTCHA_REQUIRED',action:'shortlist',message:'Verify'}},{status:403}) : Response.json(response());
-  });
-  const unsubscribe=subscribeChallenges(challenge=>{expect(challenge.action).toBe('shortlist');challenge.resolve('fresh-token')});
-  try {
-    const provider=new ApiHousingDataProvider(new ApiClient('/api',fetcher,async()=> 'verified-token'));
-    const preferences={...defaultPreferences(provider.scoring),mode:'semi' as const,weights:{maintenance:0,heat:5,pests:0,bedbugs:0,noise:0}};
-    expect((await provider.explainShortlist({...input(),preferences,accountId:'user-1'})).mode).toBe('ai');
-    expect(headers).toHaveLength(2);expect(headers[0].get('X-Turnstile-Token')).toBeNull();expect(headers[1].get('X-Turnstile-Token')).toBe('fresh-token');
-    expect(headers.every(header=>header.get('Authorization')==='Bearer verified-token'&&header.get('X-Hearthstone-Account')==='user-1')).toBe(true);
-    expect(bodies).toEqual([{ids,weights:preferences.weights},{ids,weights:preferences.weights}]);
-  }finally{unsubscribe()}
+it('returns a shared-budget limit without resending the request', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(
+    {error: {code: 'RATE_LIMIT', message: 'Try later.'}},
+    {status: 429, headers: {'Retry-After': '120'}},
+  ));
+  const provider = new ApiHousingDataProvider(new ApiClient('/api', fetcher));
+  await expect(provider.explainShortlist(input())).rejects.toMatchObject({status: 429, retryAfter: '120'});
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

@@ -8,14 +8,12 @@ export type Rule = {
   window: number;
   max: number;
   charge: number;
-  challenge?: number;
   cooldown?: boolean;
 };
 
 export type Slot = { key: string; max: number };
 export type Reservation = {
   rules: Rule[];
-  challenged?: boolean;
   lease?: { id: string; ttl: number; slots: Slot[] };
 };
 
@@ -34,7 +32,7 @@ type ActiveLease = { until: number; slots: Slot[] };
 const counters = new Map<string, Counter>();
 const leases = new Map<string, ActiveLease>();
 
-function localReserve({ rules, challenged, lease }: Reservation): Decision {
+function localReserve({ rules, lease }: Reservation): Decision {
   const now = Date.now();
   if (counters.size >= 10_000) {
     for (const [key, counter] of counters) {
@@ -77,9 +75,6 @@ function localReserve({ rules, challenged, lease }: Reservation): Decision {
     retryAfter = Math.max(retryAfter, 1, Math.ceil((Math.max(counter.expires, counter.blocked) - now) / 1000));
   }
   if (retryAfter) return { status: 'limited', retryAfter };
-  if (!challenged && bundles.some(({ rule, counter }) => rule.challenge && counter.count >= rule.challenge)) {
-    return { status: 'challenge' };
-  }
   for (const { rule, counter } of bundles) {
     counter.count += rule.charge;
     counters.set(rule.key, counter);
@@ -101,7 +96,6 @@ export async function reserve(request: Reservation, fixture = false): Promise<De
   }
   const { data, error } = await db.rpc('reserve_service_budget', {
     rules: request.rules,
-    challenge_passed: request.challenged ?? false,
     lease_id: request.lease?.id ?? null,
     lease_ttl: request.lease?.ttl ?? 0,
     slots: request.lease?.slots ?? [],

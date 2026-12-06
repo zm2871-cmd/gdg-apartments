@@ -55,7 +55,7 @@ Browser servers used isolated ports 4290/4291 (frontend projects) and 4292 (root
 2. Cindy must accept the rodent-normalization finding, non-residential denominator control and constrained-personalization/readability tradeoffs; reconfirm real-report availability and production Gemini spending approval.
 3. Joseph must reconfirm signed-out comparison on the integrated hosted candidate.
 4. Assigned database operator must review actual migration history and authorize the service-budget, verified-preferences, discovery-cache and shortlist-quota migration sequence. No migrations were applied or shared history queried here.
-5. Billing administrator/Vercel operator must verify the Google alert, approved budget/recipients, Supabase projects and redirect origins, Turnstile keys/hostnames, rate-limit secret/namespace/trusted infrastructure headers, runtime and function duration.
+5. Billing administrator/Vercel operator must verify the Google alert, approved budget/recipients, Supabase projects and redirect origins, rate-limit secret/namespace/trusted infrastructure headers, runtime and function duration.
 6. Hosted signed-in/out, protection/challenge/quota, fallback, Report Assistant and At a Glance smoke checks remain pending, with a separately approved finite live-call budget. No actual cloud configuration or launch is claimed by mocked tests.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the reconciled operator checklist. No unresolved code conflicts remain; these operational approvals and external-state checks remain release blockers.

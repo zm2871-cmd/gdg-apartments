@@ -7,7 +7,6 @@ import { defaultPreferences, validatePreferences } from '../services/preferences
 import { useAuth } from './AuthContext'
 import { useLocation } from 'react-router-dom'
 import { currentSave, forgetSave } from './saveIntent'
-import SecurityChallenge from '../components/SecurityChallenge'
 
 type Services = ReturnType<typeof createServices>
 type SavedState = { owner: string; ids: string[]; comparisons: SavedComparison[]; loading: boolean; error: string }
@@ -167,7 +166,7 @@ export function WorkspaceProvider({ services, children }: { services: Services; 
         updatePreferences(value)
       }
     },
-  }}>{children}<SecurityChallenge />{saveNotice && <div className="container" role="status">{saveNotice}{' '}
+  }}>{children}{saveNotice && <div className="container" role="status">{saveNotice}{' '}
     <button className="text-link" type="button" onClick={() => setSaveNotice('')}>Dismiss</button></div>}</WorkspaceContext.Provider>
 }
 

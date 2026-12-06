@@ -6,7 +6,6 @@ import {useAuth} from '../app/AuthContext';
 import {ServiceError} from '../services/contracts';
 import {accountRequestErrorMessage} from '../services/auth';
 import {maxPasswordBytes, minPasswordLength, newPassword as newPasswordSchema, passwordRequirements, safeDestination} from '../../../src/lib/auth-flow';
-import Turnstile, {turnstileSiteKey} from './Turnstile';
 
 export type AuthMode = 'login' | 'register' | 'verify' | 'recover' | 'update';
 const titles: Record<AuthMode, string> = {
@@ -29,15 +28,9 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   const [pending, setPending] = useState<AuthMode | 'resend' | 'oauth' | null>(null);
   const inFlight = useRef(false);
   const busy = pending !== null;
-  const [captcha, setCaptcha] = useState<string | null>(null);
-  const [resendCaptcha, setResendCaptcha] = useState<string | null>(null);
-  const [oauthCaptcha, setOauthCaptcha] = useState<string | null>(null);
-  const [challenge, setChallenge] = useState('');
-  const [nonce, setNonce] = useState(0);
   const [resendAt, setResendAt] = useState(0);
   const needsPassword = mode === 'login' || mode === 'register' || mode === 'update';
   const newPassword = mode === 'register' || mode === 'update';
-  const hasCaptcha = !!turnstileSiteKey;
   const [clock, setClock] = useState(Date.now);
   const remaining = Math.max(0, Math.ceil((resendAt - clock) / 1000));
   const credentials = mode === 'login' || mode === 'register';
@@ -73,10 +66,6 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
     setPassword('');
     setConfirmation('');
     setCode('');
-    setCaptcha(null);
-    setResendCaptcha(null);
-    setOauthCaptcha(null);
-    setChallenge('');
     setStatus(message);
   }
 
@@ -100,14 +89,13 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
       setStatus('Passwords must match.');
       return;
     }
-    const requestCaptcha = action === 'oauth' ? oauthCaptcha : action === 'resend' ? resendCaptcha : captcha;
     inFlight.current = true;
     setPending(action);
     setStatus('');
     try {
       if (!cookieAuth) throw new Error('Account service is unavailable.');
       const result = await cookieAuth.authOperation({action, email, ...(action === mode && needsPassword ? {password, confirmation} : {}),
-        ...(action === 'verify' ? {code} : {}), destination, captcha: requestCaptcha || undefined});
+        ...(action === 'verify' ? {code} : {}), destination});
       if (result.redirect && action === 'oauth') {
         location.assign(result.redirect);
       } else if (action === 'register') {
@@ -126,13 +114,8 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
     } catch (error) {
       setFailedStatus(true);
       if (action === 'resend' && error instanceof ServiceError && error.status === 429 && Number(error.retryAfter) > 0) startCountdown(Number(error.retryAfter));
-      if (error instanceof ServiceError && error.status === 403 && (error.action || requestCaptcha)) setChallenge(error.action || action);
       setStatus(accountRequestErrorMessage(error));
     } finally {
-      setNonce(n => n + 1);
-      setCaptcha(null);
-      setResendCaptcha(null);
-      setOauthCaptcha(null);
       inFlight.current = false;
       setPending(null);
     }
@@ -143,16 +126,14 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   const submitLabels: Record<AuthMode, string> = {
     login: 'Log in', register: 'Create account', verify: 'Verify code', recover: 'Send reset link', update: 'Update password',
   };
-  const showResendChallenge = hasCaptcha || challenge === 'resend';
-  const resend = <button className="auth-link" type="button" disabled={busy || remaining > 0 || !email.includes('@') || (showResendChallenge && !resendCaptcha)}
+  const resend = <button className="auth-link" type="button" disabled={busy || remaining > 0 || !email.includes('@')}
     onClick={() => void send('resend')}>{pending === 'resend' ? 'Sending…' : remaining ? `Resend email in ${remaining}s` : 'Resend email'}</button>;
 
   return <>
     <AuthHeading title={titles[mode]} description={descriptions[mode]} />
     {credentials && <>
-      <GoogleButton pending={pending === 'oauth'} disabled={busy || (challenge === 'oauth' && !oauthCaptcha)}
+      <GoogleButton pending={pending === 'oauth'} disabled={busy}
         onClick={() => void send('oauth')}>{pending === 'oauth' ? 'Opening Google…' : 'Continue with Google'}</GoogleButton>
-      {challenge === 'oauth' && <Turnstile key={'oauth-' + nonce} action="oauth" onToken={setOauthCaptcha} />}
       <AuthDivider />
     </>}
     <form className="auth-form" onSubmit={submit}>
@@ -182,8 +163,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
         required inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" placeholder="000000"
         autoFocus={!emailVisible} disabled={busy} value={code} aria-invalid={failedStatus && !!code}
         onChange={event => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} />}
-      {(hasCaptcha || challenge === mode) && mode !== 'update' && <Turnstile key={mode + nonce} action={mode} onToken={setCaptcha} />}
-      <button className="button primary" disabled={busy || ((hasCaptcha || challenge === mode) && mode !== 'update' && !captcha)} aria-busy={pending === mode || undefined}>
+      <button className="button primary" disabled={busy} aria-busy={pending === mode || undefined}>
         {pending === mode && <LoaderCircle size={17} className="auth-spinner" aria-hidden="true" />}
         {pending === mode ? (mode === 'verify' ? 'Checking code…' : 'Please wait…') : submitLabels[mode]}
       </button>
@@ -198,9 +178,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
       </>}
       {mode === 'register' && <p>Already have an account? <Link className="auth-link" to={switchUrl('/login')}>Log in</Link></p>}
       {mode === 'verify' && <>
-        {showResendChallenge && remaining === 0 ? <details className="auth-context" open={challenge === 'resend' || undefined}>
-          <summary>Request another verification email</summary><Turnstile key={'resend-' + nonce} action="resend" onToken={setResendCaptcha} />{resend}
-        </details> : resend}
+        {resend}
         {email && !editingEmail && <button type="button" className="auth-link" disabled={busy} onClick={() => {
           if (initialMode === 'register') changeMode('register');
           setEditingEmail(true); setCode(''); setStatus('');

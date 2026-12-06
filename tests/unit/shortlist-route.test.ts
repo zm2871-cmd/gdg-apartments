@@ -67,7 +67,7 @@ it('keeps cached and concurrent followers free of generation budgets and daily r
 it('reserves shared budget before daily quota, propagates challenge/limiter failures, and never starts Gemini',async()=>{
   const {ServiceError}=await import('../../src/lib/security');
   const {POST}=await import('../../src/app/api/ai/shortlist/route');
-  for(const error of [new ServiceError('RATE_LIMIT',429,'Try later.',{retryAfter:120}),new ServiceError('CAPTCHA_REQUIRED',403,'Security check.',{action:'shortlist'}),new ServiceError('RATE_LIMIT_UNAVAILABLE',503,'Protection unavailable.')]){
+  for(const error of [new ServiceError('RATE_LIMIT',429,'Try later.',{retryAfter:120}),new ServiceError('RATE_LIMIT_UNAVAILABLE',503,'Protection unavailable.')]){
     protect.mockRejectedValueOnce(error); const result=await POST(request(undefined,{authorization:'Bearer token'}));
     expect(result.status).toBe(error.status); expect((await result.json()).error.code).toBe(error.code);
     if(error.status===429)expect(result.headers.get('Retry-After')).toBe('120');

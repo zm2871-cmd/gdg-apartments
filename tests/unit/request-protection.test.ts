@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { claimCaptchaToken, protect, trustedClientIp, verifyTurnstile } from '../../src/lib/rate-limit';
+import { protect, trustedClientIp } from '../../src/lib/rate-limit';
 import { failure, guard, readJson } from '../../src/lib/security';
 import { getProtectedReports, remember } from '../../src/lib/reports';
 
@@ -103,63 +103,18 @@ describe('request budgets', () => {
     }
   });
 
+  it('allows OAuth starts up to the hard cap without an intermediate challenge', async () => {
+    vi.stubEnv('RATE_LIMIT_OAUTH_GUEST', '3');
+    for (let attempt = 0; attempt < 3; attempt++) await protect(request(), 'oauth', {userId: null});
+    await expect(protect(request(), 'oauth', {userId: null})).rejects.toMatchObject({code: 'RATE_LIMIT'});
+  });
+
   it('fails closed for live work without distributed protection in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('RATE_LIMIT_DEMO_ONLY', 'true');
     const error = await protect(request(), 'map').catch(value => value);
     expect(failure(error).status).toBe(503);
     await expect(protect(request(), 'cached-report', { fixture: true })).resolves.toBeTypeOf('function');
-  });
-});
-
-describe('Turnstile', () => {
-  const secret = '1x0000000000000000000000000000000AA';
-
-  function turnstile(overrides: Record<string, unknown> = {}) {
-    return vi.fn().mockResolvedValue(Response.json({
-      success: true,
-      hostname: 'localhost',
-      challenge_ts: new Date().toISOString(),
-      action: 'oauth',
-      ...overrides,
-    }));
-  }
-
-  it('challenges suspicious OAuth starts and never trusts a client success indicator', async () => {
-    vi.stubEnv('TURNSTILE_SECRET_KEY', secret);
-    const network = turnstile();
-    vi.stubGlobal('fetch', network);
-    const options = { userId: null };
-    await protect(request(), 'oauth', options);
-    await protect(request(), 'oauth', options);
-    const error = await protect(request({ 'x-captcha-complete': 'true' }), 'oauth', options).catch(value => value);
-    expect(await failure(error).json()).toMatchObject({ error: { code: 'CAPTCHA_REQUIRED', action: 'oauth' } });
-    expect(network).not.toHaveBeenCalled();
-    await protect(request({ 'x-turnstile-token': 'provider-test-success' }), 'oauth', options);
-    await expect(protect(request({ 'x-turnstile-token': 'provider-test-success' }), 'oauth', options))
-      .rejects.toMatchObject({ code: 'CAPTCHA_INVALID' });
-    expect(network).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    { success: false },
-    { action: 'verify' },
-    { hostname: 'other.example' },
-    { challenge_ts: '2020-01-01T00:00:00Z' },
-  ])('rejects invalid provider results %j', async overrides => {
-    vi.stubEnv('TURNSTILE_SECRET_KEY', secret);
-    vi.stubGlobal('fetch', turnstile(overrides));
-    await expect(verifyTurnstile(request(), 'provider-test-failure', 'oauth'))
-      .rejects.toMatchObject({ code: 'CAPTCHA_INVALID' });
-  });
-
-  it('allows only one concurrent redemption of a Supabase-bound token', async () => {
-    const token = 'provider-replay-test';
-    const results = await Promise.allSettled([
-      claimCaptchaToken(request(), token, 'register'), claimCaptchaToken(request(), token, 'register'),
-    ]);
-    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-    expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: { code: 'CAPTCHA_INVALID' } });
   });
 });
 
