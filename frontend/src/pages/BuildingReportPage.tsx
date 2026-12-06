@@ -61,7 +61,7 @@ function Report({ report }: { report: BuildingReport }) {
         <div className="panel-heading"><h2 id="grades-title">Building grades</h2>
           <span>{building.sample ? 'Sample building evaluation' : report.confidence}</span></div>
         <p className="section-intro">Select a category to see records.</p>
-        <GradeRows grades={grades} issues={issues} />
+        <GradeRows grades={grades} issues={issues} checkedAt={checkedAt} />
         <p className="grade-footnote"><Info size={15} /> Grades depend on available records. Complaints may be unverified.</p>
       </section>
       <aside className="neighborhood-column" aria-label="Neighborhood and changes">
