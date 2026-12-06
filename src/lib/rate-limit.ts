@@ -29,6 +29,8 @@ const policies = {
   summary: [15, 40, hour],
   // Registration lookups: a few city queries each, cached for a day per building.
   landlord: [30, 90, hour],
+  // One street-centerline query when a renter opens Street View; cached per building.
+  'street-view': [60, 120, hour],
   login: [5, 5, 5 * minute],
   register: [5, 5, hour],
   recover: [3, 3, hour],
