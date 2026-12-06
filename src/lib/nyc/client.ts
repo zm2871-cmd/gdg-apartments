@@ -32,10 +32,22 @@ export async function officialFetch(url: string, signal?: AbortSignal) {
   throw new Error('Source unavailable');
 }
 
-export async function soda(source: Source, where: string, limit = 200, offset = 0, order = ':id', signal?: AbortSignal) {
+// Only the columns normalize() and reconcile() read; full 311 rows are ~6x larger. Add a column here when normalize() starts reading it.
+const complaintColumns = 'unique_key,created_date,complaint_type,descriptor,status,incident_address,latitude,longitude';
+const columns: Record<Source, string> = {
+  registrations: 'buildingid,bin',
+  violations: 'violationid,inspectiondate,approveddate,novdescription,violationstatus,currentstatus,class,latitude,longitude',
+  bedbugs: 'building_id,filing_period_start_date,filling_period_end_date,filing_date,infested_dwelling_unit_count,latitude,longitude',
+  rodents: 'job_id,inspection_type,inspection_date,result,latitude,longitude',
+  requests: complaintColumns,
+  noise: complaintColumns,
+  pluto: 'unitsres,numbldgs',
+};
+
+export async function soda(source: Source, where: string, limit = 200, order = ':id', signal?: AbortSignal) {
   if (!Object.hasOwn(datasets, source)) throw new Error('Unapproved dataset');
   const url = new URL(`https://data.cityofnewyork.us/resource/${datasets[source]}.json`);
-  url.search = new URLSearchParams({ '$where': where, '$limit': String(Math.min(500, limit)), '$offset': String(offset), '$order': order }).toString();
+  url.search = new URLSearchParams({ '$select': columns[source], '$where': where, '$limit': String(Math.min(2001, limit)), '$order': order }).toString();
   return z.array(z.record(z.string(), z.unknown())).parse(await officialFetch(url.toString(), signal));
 }
 
