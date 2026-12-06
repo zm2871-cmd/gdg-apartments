@@ -51,6 +51,11 @@ test('live report shows readable building records first, says when noise data fa
   await openNow.getByRole('button', {name: '1 open repair problem'}).click()
   await expect(grades.getByRole('button', {name: /Repairs/})).toHaveAttribute('aria-expanded', 'true')
 
+  // Problems per year: the open repair counts in the latest period, the passed inspection never does.
+  const trends = page.getByRole('region', {name: 'Getting better or worse?'})
+  await expect(trends.getByRole('row', {name: /Repairs/})).toContainText('001About the same')
+  await expect(trends.getByRole('row', {name: /Rats & pests/})).toContainText('000None on record')
+
   const records = page.getByRole('region', {name: 'Recent issue records'})
   await expect(records.getByRole('heading', {name: 'Repair the roof so that it will not leak'})).toBeVisible()
   await expect(records).not.toContainText('ADM CODE')

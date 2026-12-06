@@ -10,6 +10,7 @@ import { RecentIssues } from '../components/RecentIssues'
 import { BuildingActions, EmptyState, ErrorPanel, Skeleton } from '../components/ui'
 import { formatDate, locality, type BuildingReport, type GradeCategory } from '../domain'
 import { OpenNow } from '../components/OpenNow'
+import { TrendPanel } from '../components/TrendPanel'
 import { ReportLoading } from '../components/ReportLoading'
 import { InteriorGallery } from '../components/InteriorGallery'
 import { AtAGlance } from '../components/AtAGlance'
@@ -88,6 +89,7 @@ function Report({ report }: { report: BuildingReport }) {
         </section>}
       </aside>
       <div className="report-timeline">
+        <TrendPanel report={report} />
         <RecentIssues issues={issues} sample={building.sample} />
         <LandlordQuestions report={report} />
       </div>
