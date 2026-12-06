@@ -7,7 +7,7 @@ Metadata snapshots in `docs/source-metadata` were fetched directly on 2026-10-29
 | HPD registrations | tesw-yqqr | borough + block + lot, single BuildingID match |
 | HPD violations | wvxf-dwi5 | BuildingID preferred, otherwise BBL tax-lot scope |
 | HPD bedbug filings | wz6d-d3jb | building_id or bbl; owner-submitted historical filing |
-| DOHMH rodents | p937-wjvj | BBL; positive result specifically Active Rat Signs |
+| DOHMH rodents | p937-wjvj | BBL; positive result is a rat-activity failure ("Failed for Rat Activity", with or without "and Other Reason"; older label "Active Rat Signs") |
 | NYC 311 | erm2-nwe9 | Selected building tax-lot complaints plus relevant noise within 200m |
 | PLUTO | 64uk-42ks | BBL; residential units/building count remain tax-lot metadata |
 
