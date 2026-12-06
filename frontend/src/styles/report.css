@@ -45,6 +45,10 @@
   background: transparent;
 }
 .grade-row:hover { background: #f6f5f4; }
+/* Ungraded categories show a past-year record count instead of a letter. */
+.grade-count { padding: 0 5px; font-size: .95rem; color: #3d3733; background: #fff; box-shadow: inset 0 0 0 1.5px #d9d4d0; }
+.grade-note { margin: 8px 0 4px; color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.grade-note a { color: inherit; font-weight: 650; }
 .grade-row-copy, .grade-row-meta { min-width: 0; display: grid; gap: 4px; }
 .grade-row-copy strong { display: flex; align-items: center; gap: 7px; font-size: .87rem; }
 .grade-row-copy strong svg { color: #5c5651; }

@@ -33,6 +33,14 @@ test('live report shows readable building records first, says when noise data fa
     createRoot(container).render(createElement(App, {services}))
   })
 
+  // Ungraded rows show record facts instead of a blank badge, with one note about grading.
+  const grades = page.getByRole('region', {name: 'Building grades'})
+  await expect(grades.getByText('Letter grades need a citywide comparison')).toBeVisible()
+  await expect(grades.getByRole('img', {name: '1 record in the past year, not graded'}).first()).toBeVisible()
+  await expect(grades.getByText('1 in the past year · 1 still open · latest Oct 1, 2026')).toBeVisible()
+  await expect(grades.getByText('Nearby: 1 in the past year · latest Oct 20, 2026')).toBeVisible()
+  await expect(grades.getByText('Not graded yet')).toHaveCount(0)
+
   const records = page.getByRole('region', {name: 'Recent issue records'})
   await expect(records.getByRole('heading', {name: 'Repair the roof so that it will not leak'})).toBeVisible()
   await expect(records).not.toContainText('ADM CODE')

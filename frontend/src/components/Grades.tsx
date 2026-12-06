@@ -1,7 +1,9 @@
 import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Bug, ChevronDown, Flame, Rat, Volume2, Wrench } from 'lucide-react'
 import { categoryLabels, formatDate, type Grade, type GradeCategory, type Issue, type Source } from '../domain'
 import { GradeBadge } from './ui'
+import { factsLine, recordFacts } from '../lib/record-facts'
 
 export const categoryIcons = { maintenance: Wrench, heat: Flame, pests: Rat, bedbugs: Bug, noise: Volume2 }
 
@@ -9,22 +11,34 @@ export function SourceLabel({ source }: { source: Source }) {
   return source.url ? <a className="source-link" href={source.url}>{source.label}</a> : <span>{source.label}</span>
 }
 
-export function GradeRows({ grades, issues }: { grades: Grade[]; issues: Issue[] }) {
+export function GradeRows({ grades, issues, checkedAt }: { grades: Grade[]; issues: Issue[]; checkedAt?: string }) {
   const [selected, setSelected] = useState<GradeCategory | null>(null)
   const id = useId()
   if (!grades.length) return <p className="muted">No grades available.</p>
-  return <div className="grade-list">
+  // Without a letter grade, show what the records say instead of a blank badge.
+  const facts = (grade: Grade) => {
+    const own = issues.filter(issue => issue.category === grade.category)
+    return grade.letter === null && own.length ? recordFacts(own, checkedAt ?? '') : null
+  }
+  const anyFacts = grades.some(grade => facts(grade))
+  return <>{anyFacts && <p className="grade-note">Letter grades need a citywide comparison, so these show record counts.
+    {' '}<Link to="/compare">Compare buildings</Link> to see how they rank.</p>}
+  <div className="grade-list">
     {grades.map(grade => {
       const Icon = categoryIcons[grade.category]
       const open = selected === grade.category
       const detailsId = id + '-' + grade.category
+      const counted = facts(grade)
+      const nearby = grade.category === 'noise' ? 'Nearby: ' : ''
       return <div className={'grade-entry' + (open ? ' expanded' : '')} key={grade.category}>
         <button type="button" className="grade-row" aria-expanded={open} aria-controls={detailsId}
           onClick={() => setSelected(open ? null : grade.category)}>
-          <GradeBadge letter={grade.letter} />
+          {counted
+            ? <span className="grade-badge grade-count" role="img" aria-label={counted.pastYear + (counted.pastYear === 1 ? ' record' : ' records') + ' in the past year, not graded'}>{counted.pastYear}</span>
+            : <GradeBadge letter={grade.letter} />}
           <span className="grade-row-copy">
             <strong><Icon size={15} aria-hidden="true" />{categoryLabels[grade.category]}</strong>
-            <span>{grade.description}</span>
+            <span>{counted ? nearby + factsLine(counted) : grade.description}</span>
           </span>
           <span className="grade-row-meta">
             <span>{grade.countLabel ?? (grade.count === undefined ? 'Count unavailable' : grade.count + ' records')}</span>
@@ -38,7 +52,7 @@ export function GradeRows({ grades, issues }: { grades: Grade[]; issues: Issue[]
         </div>
       </div>
     })}
-  </div>
+  </div></>
 }
 
 function GradeDetails({ grade, issues }: { grade: Grade; issues: Issue[] }) {
