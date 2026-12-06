@@ -63,7 +63,7 @@ describe('authentication and intended saves', () => {
     auth.signUp.mockResolvedValue({data: {session: null}, error: null});
     const response = await POST(request({action: 'register', email, password, confirmation: password}));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({message: expect.stringContaining('confirmation link or a six-digit code')});
+    expect(await response.json()).toMatchObject({message: expect.stringContaining('confirmation link')});
     expect(auth.signUp).toHaveBeenCalledWith({email, password, options: {
       emailRedirectTo: 'https://home.example/auth/callback?next=%2F',
     }});

@@ -73,13 +73,13 @@ test('guest discovery streams sample results and rejects a direct guest save', a
   expect((await request.post('/api/saved',{data:{kind:'building',ids:['nyc-'+'a'.repeat(24)]}})).status()).toBe(401);
 });
 
-test('embedded account forms submit a verification code and a recovery request', async ({page}) => {
+test('embedded account forms guide users through a confirmation link and password recovery', async ({page}) => {
   const requests: {action:string;email:string;code?:string}[] = [];
   await page.route('**/api/account', route => route.fulfill({status:401,json:{error:{message:'Sign in required'}}}));
   await page.route('**/api/auth', route => {
     const body = route.request().postDataJSON();
     requests.push({action:body.action,email:body.email,code:body.code});
-    const messages: Record<string,string> = {register:'Check your inbox for a code.',verify:'Email verified.',recover:'Check your inbox for a reset link.'};
+    const messages: Record<string,string> = {register:'Check your inbox for a confirmation link.',recover:'Check your inbox for a reset link.'};
     return route.fulfill({json:{message:messages[body.action]}});
   });
   await page.goto('/signup');
@@ -94,17 +94,19 @@ test('embedded account forms submit a verification code and a recovery request',
   await expect(page.getByRole('list',{name:'Password requirements'}).locator('[data-met="true"]')).toHaveCount(4);
   await page.getByRole('button',{name:'Create account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Verify your email'})).toBeVisible();
-  await expect(page.getByText('Open the confirmation link in this browser, or enter the six-digit code from your email.')).toBeVisible();
-  await page.getByLabel('Six-digit verification code').fill('042871');
-  await page.getByRole('button',{name:'Verify code'}).click();
-  await expect(page.getByText('Email verified.')).toBeVisible();
+  await expect(page.getByText('Open the confirmation link from your email in this browser.')).toBeVisible();
+  await expect(page.getByLabel('Six-digit verification code')).toHaveCount(0);
+  await expect(page.getByRole('button', {name:/Resend email/})).toBeVisible();
+  await page.route('**/auth/callback?code=signup-fixture&next=**', route =>
+    route.fulfill({status:303,headers:{location:'/saved'}}));
+  await page.goto('/auth/callback?code=signup-fixture&next=%2Fsaved');
+  await expect(page).toHaveURL(/\/saved$/);
   await page.goto('/login');
   await page.getByRole('button',{name:'Forgot password?'}).click();
   await page.getByLabel('Email address').fill('renter@example.com');
   await page.getByRole('button',{name:'Send reset link'}).click();
   await expect(page.getByText('Check your inbox for a reset link.')).toBeVisible();
-  expect(requests.map(request=>request.action)).toEqual(['register','verify','recover']);
-  expect(requests[1]).toMatchObject({email:'renter@example.com',code:'042871'});
+  expect(requests.map(request=>request.action)).toEqual(['register','recover']);
 });
 
 test('sign-in distinguishes an outage with Retry-After from an actual rate limit', async ({page}) => {

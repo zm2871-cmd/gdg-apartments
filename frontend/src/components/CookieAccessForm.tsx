@@ -21,7 +21,6 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [code, setCode] = useState('');
   const [editingEmail, setEditingEmail] = useState(false);
   const [failedStatus, setFailedStatus] = useState(!!failed);
   const [status, setStatus] = useState(failed ? 'Sign-in could not finish. Try again or use email.' : '');
@@ -34,11 +33,11 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   const [clock, setClock] = useState(Date.now);
   const remaining = Math.max(0, Math.ceil((resendAt - clock) / 1000));
   const credentials = mode === 'login' || mode === 'register';
-  const emailVisible = mode !== 'update' && (mode !== 'verify' || !email || editingEmail);
+  const emailVisible = mode !== 'update';
   const descriptions: Record<AuthMode, string> = {
     login: 'Log in to return to your saved properties and preferences.',
     register: 'Save properties and sync your preferences across devices.',
-    verify: 'Open the confirmation link in this browser, or enter the six-digit code from your email.',
+    verify: 'Open the confirmation link from your email in this browser.',
     recover: 'We’ll email you a secure link to reset your password.',
     update: 'Choose a new password for your Hearthstone Hub account.',
   };
@@ -65,7 +64,6 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
     setFailedStatus(false);
     setPassword('');
     setConfirmation('');
-    setCode('');
     setStatus(message);
   }
 
@@ -95,7 +93,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
     try {
       if (!cookieAuth) throw new Error('Account service is unavailable.');
       const result = await cookieAuth.authOperation({action, email, ...(action === mode && needsPassword ? {password, confirmation} : {}),
-        ...(action === 'verify' ? {code} : {}), destination});
+        destination});
       if (result.redirect && action === 'oauth') {
         location.assign(result.redirect);
       } else if (action === 'register') {
@@ -108,7 +106,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
         if (onSuccess) onSuccess(path);
         else location.assign(path);
       } else {
-        if (action === 'resend') { startCountdown(); setEditingEmail(false); setCode(''); }
+        if (action === 'resend') { startCountdown(); setEditingEmail(false); }
         setStatus(result.message || 'Request complete.');
       }
     } catch (error) {
@@ -123,8 +121,8 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
 
   function submit(event: FormEvent) { event.preventDefault(); void send(mode); }
 
-  const submitLabels: Record<AuthMode, string> = {
-    login: 'Log in', register: 'Create account', verify: 'Verify code', recover: 'Send reset link', update: 'Update password',
+  const submitLabels: Record<Exclude<AuthMode, 'verify'>, string> = {
+    login: 'Log in', register: 'Create account', recover: 'Send reset link', update: 'Update password',
   };
   const resend = <button className="auth-link" type="button" disabled={busy || remaining > 0 || !email.includes('@')}
     onClick={() => void send('resend')}>{pending === 'resend' ? 'Sending…' : remaining ? `Resend email in ${remaining}s` : 'Resend email'}</button>;
@@ -136,10 +134,10 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
         onClick={() => void send('oauth')}>{pending === 'oauth' ? 'Opening Google…' : 'Continue with Google'}</GoogleButton>
       <AuthDivider />
     </>}
-    <form className="auth-form" onSubmit={submit}>
+    {mode !== 'verify' && <form className="auth-form" onSubmit={submit}>
       {emailVisible && <AuthField key="email" label="Email address" name="email" type="email" required maxLength={254}
         autoComplete={credentials ? 'username' : 'email'} placeholder="you@example.com" value={email} disabled={busy}
-        autoFocus={mode === 'verify' || editingEmail} onChange={event => setEmail(event.target.value)} />}
+        autoFocus={editingEmail} onChange={event => setEmail(event.target.value)} />}
       {needsPassword && <AuthField key={mode} label={mode === 'update' ? 'New password' : 'Password'} name="password" password required
         autoComplete={newPassword ? 'new-password' : 'current-password'} placeholder={newPassword ? 'Choose a password' : 'Enter your password'}
         minLength={newPassword ? minPasswordLength : undefined} maxLength={newPassword ? maxPasswordBytes : 256}
@@ -159,29 +157,22 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
           aria-invalid={!!confirmation && confirmation !== password && failedStatus}
           onChange={event => setConfirmation(event.target.value)} />
       </>}
-      {mode === 'verify' && <AuthField key="code" label="Six-digit verification code" name="code" className="auth-code"
-        required inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" placeholder="000000"
-        autoFocus={!emailVisible} disabled={busy} value={code} aria-invalid={failedStatus && !!code}
-        onChange={event => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} />}
       <button className="button primary" disabled={busy} aria-busy={pending === mode || undefined}>
         {pending === mode && <LoaderCircle size={17} className="auth-spinner" aria-hidden="true" />}
-        {pending === mode ? (mode === 'verify' ? 'Checking code…' : 'Please wait…') : submitLabels[mode]}
+        {pending === mode ? 'Please wait…' : submitLabels[mode]}
       </button>
-    </form>
+    </form>}
     <AuthStatus error={failedStatus ? status : undefined} message={!failedStatus ? status : undefined} />
     <div className="auth-links">
       {mode === 'login' && <>
         <p>Don’t have an account? <Link className="auth-link" to={switchUrl('/signup')}>Sign up</Link></p>
-        <details className="auth-context"><summary>Already have a verification code?</summary>
-          <button type="button" className="auth-link" disabled={busy} onClick={() => changeMode('verify')}>Enter verification code</button>
-        </details>
       </>}
       {mode === 'register' && <p>Already have an account? <Link className="auth-link" to={switchUrl('/login')}>Log in</Link></p>}
       {mode === 'verify' && <>
         {resend}
         {email && !editingEmail && <button type="button" className="auth-link" disabled={busy} onClick={() => {
           if (initialMode === 'register') changeMode('register');
-          setEditingEmail(true); setCode(''); setStatus('');
+          setEditingEmail(true); setStatus('');
         }}>Change email</button>}
       </>}
       {(mode === 'recover' || mode === 'verify') && <button type="button" className="auth-link" disabled={busy}

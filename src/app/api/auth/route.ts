@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     } else {
       await protect(req, input.action, {subject});
     }
-    const verified = 'If this address needs verification, check your inbox for a confirmation link or a six-digit code.';
+    const verified = 'If this address needs verification, check your inbox for a confirmation link.';
     switch (input.action) {
       case 'login': {
         const {data, error} = await db.auth.signInWithPassword({email: input.email, password: input.password});
