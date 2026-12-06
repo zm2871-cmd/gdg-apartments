@@ -11,14 +11,20 @@ export function SourceLabel({ source }: { source: Source }) {
   return source.url ? <a className="source-link" href={source.url}>{source.label}</a> : <span>{source.label}</span>
 }
 
-export function GradeRows({ grades, issues, checkedAt }: { grades: Grade[]; issues: Issue[]; checkedAt?: string }) {
-  const [selected, setSelected] = useState<GradeCategory | null>(null)
+export function GradeRows({ grades, issues, checkedAt, selected: controlled, onSelect }: {
+  grades: Grade[]; issues: Issue[]; checkedAt?: string
+  /** Optional: lets the page open a category, e.g. from the "Open right now" strip. */
+  selected?: GradeCategory | null; onSelect?: (category: GradeCategory | null) => void
+}) {
+  const [own, setOwn] = useState<GradeCategory | null>(null)
+  const selected = controlled === undefined ? own : controlled
+  const setSelected = onSelect ?? setOwn
   const id = useId()
   if (!grades.length) return <p className="muted">No grades available.</p>
   // Without a letter grade, show what the records say instead of a blank badge.
   const facts = (grade: Grade) => {
-    const own = issues.filter(issue => issue.category === grade.category)
-    return grade.letter === null && own.length ? recordFacts(own, checkedAt ?? '') : null
+    const records = issues.filter(issue => issue.category === grade.category)
+    return grade.letter === null && records.length ? recordFacts(records, checkedAt ?? '') : null
   }
   const anyFacts = grades.some(grade => facts(grade))
   return <>{anyFacts && <p className="grade-note">Letter grades need a citywide comparison, so these show record counts.
@@ -30,7 +36,7 @@ export function GradeRows({ grades, issues, checkedAt }: { grades: Grade[]; issu
       const detailsId = id + '-' + grade.category
       const counted = facts(grade)
       const nearby = grade.category === 'noise' ? 'Nearby: ' : ''
-      return <div className={'grade-entry' + (open ? ' expanded' : '')} key={grade.category}>
+      return <div className={'grade-entry' + (open ? ' expanded' : '')} key={grade.category} id={'grade-' + grade.category}>
         <button type="button" className="grade-row" aria-expanded={open} aria-controls={detailsId}
           onClick={() => setSelected(open ? null : grade.category)}>
           {counted

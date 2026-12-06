@@ -14,6 +14,12 @@ describe('recordFacts', () => {
     expect(factsLine(facts)).toBe('2 in the past year · 2 still open · latest Nov 20, 2026')
   })
 
+  it('ignores records that found no problem', () => {
+    const passed = { ...issue('2026-11-01', 'resolved'), problem: false }
+    expect(factsLine(recordFacts([passed], '2026-12-01'))).toBe('No problems found in 1 record')
+    expect(recordFacts([passed, issue('2026-10-01', 'open')], '2026-12-01')).toMatchObject({ total: 2, pastYear: 1, open: 1 })
+  })
+
   it('leaves out open records when there are none', () => {
     expect(factsLine(recordFacts([issue('2023-05-02')], '2026-12-01'))).toBe('0 in the past year · latest May 2, 2023')
   })

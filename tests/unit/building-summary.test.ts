@@ -14,10 +14,10 @@ beforeEach(() => {vi.clearAllMocks(); vi.stubEnv('GEMINI_API_KEY', ''); getProte
 afterEach(() => {vi.unstubAllEnvs(); vi.useRealTimers();});
 it('uses honest scoped fallback without a key or records', async () => {
   const result = await buildingSummary(fresh());
-  expect(result.fallback).toBe(true); expect(result.summary).toContain('1 building or tax-lot record');
-  expect(result.summary).toContain('incomplete'); expect(generate).not.toHaveBeenCalled();
-  expect(fallbackSummary({...report, records: []})).toContain('does not establish');
-  expect(fallbackSummary({...report, records: [{...report.records[0], scope: 'nearby'}]})).toContain('not proof of building conditions');
+  expect(result.fallback).toBe(true); expect(result.summary).toContain('No building problems on record');
+  expect(generate).not.toHaveBeenCalled();
+  expect(fallbackSummary({...report, records: [{...report.records[0], positive: true, status: 'Open'}]})).toContain('Still open: 1 heat or hot water problem.');
+  expect(fallbackSummary({...report, records: [], coverage: [{...report.coverage[0], status: 'error'}]})).toContain("We couldn't check Test source.");
 });
 it('deduplicates concurrent generation and reuses unchanged report data', async () => {
   vi.stubEnv('GEMINI_API_KEY', 'test-only'); const input = fresh();
@@ -28,6 +28,7 @@ it('deduplicates concurrent generation and reuses unchanged report data', async 
   expect(generate).toHaveBeenCalledTimes(1);
   await buildingSummary({...input, records: []});
   expect(generate.mock.calls[0][0].contents).toContain('Reported heat issue');
+  expect(JSON.parse(generate.mock.calls[0][0].contents).renterFacts.categories).toHaveLength(4);
   await buildingSummary({...input, records: [{...input.records[0], status: 'changed'}]});
   expect(generate).toHaveBeenCalledTimes(2);
 });

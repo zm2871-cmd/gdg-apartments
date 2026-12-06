@@ -25,7 +25,7 @@ const evidence = z.object({
   id, source: z.string(), category,
   kind: z.enum(['violation', 'inspection', 'filing', 'complaint']),
   scope: z.enum(['building', 'tax_lot', 'nearby']), date, status: z.string(), description: z.string(),
-  url: z.string(), lat: latitude.optional(), lng: longitude.optional(),
+  url: z.string(), lat: latitude.optional(), lng: longitude.optional(), positive: z.boolean().optional(),
 })
 const sourceCoverage = z.object({
   source: z.string(), status: z.enum(['ok', 'error', 'unmatched', 'truncated', 'stale']),
@@ -166,7 +166,7 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
   })
   const issues: Issue[] = value.records.map<Issue>(row => ({
     id: row.id, category: row.category, title: kindLabels[row.kind], date: row.date,
-    scope: row.scope, description: cleanRecordText(row.description),
+    scope: row.scope, description: cleanRecordText(row.description), problem: row.positive,
     status: /^(close|closed|resolved)$/i.test(row.status) ? 'resolved' : /^open$/i.test(row.status) ? 'open' : 'unknown',
     source: sources.get(row.source) ?? { id: row.source, label: row.source, url: safeSourceUrl(row.url) },
     position: row.lat === undefined || row.lng === undefined || value.demo ? undefined : { lat: row.lat, lng: row.lng },

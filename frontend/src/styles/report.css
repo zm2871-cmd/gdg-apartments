@@ -11,6 +11,13 @@
 .building-meta span { display: inline-flex; gap: 5px; align-items: center; }
 .building-meta span + span::before { content: '·'; margin-right: 4px; }
 .building-meta svg { color: #6a615a; }
+/* "Open right now": unresolved problems, each jumping to its records. */
+.open-now { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 13px; font-size: .8rem; }
+.open-now-label, .open-now.quiet { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #8a3b12; }
+.open-now.quiet { font-weight: 600; color: var(--muted); }
+.open-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 10px; border: 1px solid #f0c9a8; border-radius: 999px; color: #6b2e0e; background: #fff4ea; font-size: .78rem; font-weight: 650; cursor: pointer; }
+.open-chip:hover { background: #ffe8d4; }
+.grade-entry { scroll-margin-top: 90px; }
 .glance { display: flex; gap: 12px; align-items: flex-start; border-left: 3px solid var(--green); margin-bottom: 20px; padding: 15px 18px; border-radius: 10px; }
 .glance-icon { display: grid; place-items: center; width: 35px; height: 35px; flex-shrink: 0; border-radius: 8px; color: var(--green); background: var(--green-light); }
 .glance h2 { margin: 1px 0 4px; font-size: .94rem; letter-spacing: -.018em; }

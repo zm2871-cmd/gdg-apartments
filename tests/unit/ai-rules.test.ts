@@ -49,7 +49,7 @@ it('applies the same rules to structured summaries while keeping their schema, c
   const call = generate.mock.calls[0][0];
   assertSharedRules(call.config.systemInstruction);
   expect(call.config.systemInstruction).toContain('plain text without Markdown');
-  expect(call.config.systemInstruction).toContain('Preserve building, tax-lot and nearby scope');
+  expect(call.config.systemInstruction).toContain('Keep building and nearby records separate');
   expect(call.config.responseMimeType).toBe('application/json');
   expect(call.config.responseJsonSchema.required).toContain('summary');
   expect(call.config.systemInstruction).not.toContain(report.records[0].description);
