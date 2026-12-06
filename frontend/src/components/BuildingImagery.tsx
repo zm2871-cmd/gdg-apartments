@@ -11,9 +11,11 @@ export function BuildingImagery({ building }: { building: Building }) {
   const streetView = position ? 'https://www.google.com/maps/@?' + new URLSearchParams({
     api: '1', map_action: 'pano', viewpoint: `${position.lat},${position.lng}`,
   }) : undefined
-  const embed = key && position ? 'https://www.google.com/maps/embed/v1/streetview?' + new URLSearchParams({
+  // With a Maps Embed API key use the official embed; without one, use the keyless embed that
+  // Google's own "Share → Embed a map" produces for a Street View panorama.
+  const embed = !position ? undefined : key ? 'https://www.google.com/maps/embed/v1/streetview?' + new URLSearchParams({
     key, location: `${position.lat},${position.lng}`, source: 'outdoor', radius: '25',
-  }) : undefined
+  }) : `https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d${position.lat}!2d${position.lng}!4f0!5f1`
 
   // Nothing to show for sample addresses or buildings without a location, so leave the box out.
   if (building.sample || !streetView) return null

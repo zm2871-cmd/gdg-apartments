@@ -147,10 +147,10 @@ Only visible tiles are requested; there is no offline download or prefetch featu
 Map failures leave the issue list available. Missing coordinates produce a clear
 placeholder; fictional reports retain their explicitly labeled illustrated map.
 
-Street View opens Google Maps at the report coordinates without a key. Optionally set
-`VITE_GOOGLE_MAPS_EMBED_KEY` to a **browser-visible**, referrer-restricted key with only
-Maps Embed API enabled, then rebuild the frontend. The user can opt into loading the
-embedded panorama. Do not reuse a server key or `GEMINI_API_KEY`. The Next.js CSP
+Street View works without a key: the user can opt into loading the embedded panorama
+(Google's keyless "Share → Embed a map" URL), or open Google Maps at the report coordinates.
+Optionally set `VITE_GOOGLE_MAPS_EMBED_KEY` to a **browser-visible**, referrer-restricted key
+with only Maps Embed API enabled, then rebuild the frontend, to use the official Embed API instead. Do not reuse a server key or `GEMINI_API_KEY`. The Next.js CSP
 allows Maps frames from `https://www.google.com`. Google may show a nearby panorama,
 not the exact facade; coverage and capture dates vary. Iframe provider errors cannot
 always be detected cross-origin, so the external Street View link remains available.
