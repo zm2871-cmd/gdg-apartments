@@ -161,9 +161,9 @@ button.text-link { min-height: var(--control-height-compact); text-align: start;
   color: #5a5450;
   background: #efedec;
 }
-/* Grade letters retain their meaning with warm, accessible status tones. */
-.grade-A { color: #3c322b; background: #e2ddd9; }
-.grade-B { color: #3c3028; background: #dfd6d0; }
+/* Semantic grades: green for A/B; existing warning tones for C–F. */
+.grade-A { color: #14532d; background: #cdeed6; }
+.grade-B { color: #3d5a0a; background: #e4f2bd; }
 .grade-C { color: #6b5000; background: #fdeeb0; }
 .grade-D { color: #8a3a00; background: #fdd9b8; }
 .grade-E, .grade-F { color: #8e1f1a; background: #f8cfca; }

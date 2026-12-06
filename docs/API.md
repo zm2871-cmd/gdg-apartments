@@ -1,5 +1,3 @@
-> **Advisor behavior on this branch.** The comparison endpoint `/api/advisor` returns a deterministic summary. The separate live-building endpoint `/api/ai/advice` can call Gemini when a server-side `GEMINI_API_KEY` is configured. See [the integration notes](gemini-integration.md) and [current architecture](architecture.md) for the two paths.
-
 # API
 
 JSON success values are plain objects. Errors use `{ "error": { "code": "SOURCE_ERROR", "message": "…" } }`. Status codes: invalid input 400, auth 401, forbidden 403, missing resource 404, unsupported PDF 422, quota 429, unavailable configured service 503, upstream/general service failure 502. Responses use `Cache-Control: no-store`; public upstream data has a bounded internal TTL.
@@ -12,8 +10,9 @@ JSON success values are plain objects. Errors use `{ "error": { "code": "SOURCE_
 | GET /api/buildings/:id/records | category optional, numeric cursor and limit 1–100; `{records,nextCursor}` |
 | GET /api/buildings/:id/trends?window=12 | Window 3/12/36; month counts plus coverage and caveat |
 | POST /api/compare | `{ids:[2–3 unique IDs],weights:{pests,bedbugs,heat,maintenance,noise}}`; scores only shared eligible categories |
-| POST /api/advisor | Same building IDs and weights as compare; deterministic comparison summary |
-| POST /api/ai/advice | `{buildingId,question}` for a live report; `{answer,fallback,buildingId,checkedAt}` with a deterministic fallback when Gemini is unavailable |
+| POST /api/ai/advice | `{buildingId,question}`; live report only, question 1–2,000 characters; `{answer,fallback,buildingId,checkedAt}` |
+| POST /api/ai/shortlist | `{ids,weights?,situation?}`; 2–3 live canonical IDs; protected reports, verified optional identity, shared generation budgets and UTC-day quota; v4 fact selections rendered server-side |
+| POST /api/ai/summary | `{buildingId}`; canonical live ID only; `{summary,fallback,buildingId,checkedAt}`; bounded report-content cache |
 | GET /api/saved | Authenticated own buildings and comparisons |
 | POST /api/saved | `{kind:'building'|'comparison',ids,name?}`; real IDs only |
 | DELETE /api/saved | `{kind,id}` removes own saved row |
@@ -42,7 +41,7 @@ Example source outage coverage:
 {"source":"HPD violations","status":"error","count":0,"checkedAt":"2026-10-29T00:00:00Z","message":"Official source unavailable. No substitute data shown."}
 ```
 
-`checkedAt` means retrieval time, not the date of an inspection. Public source URLs are configured constants; clients cannot choose upstream hosts. POST/DELETE/PATCH requests validate Origin when present. Paid quotas are database-atomic; generic throttling is process-local and must be supplemented with deployment controls.
+`checkedAt` means retrieval time, not the date of an inspection. Public source URLs are configured constants; clients cannot choose upstream hosts. POST/DELETE/PATCH requests validate Origin when present. Paid quotas are database-atomic; public report and AI requests use the distributed service budgets; legacy PDF throttling remains process-local.
 
 
 ## Discovery and verified accounts
@@ -53,3 +52,5 @@ Example source outage coverage:
 - `POST /api/auth` accepts `register`, `login`, `verify`, `resend`, `recover`, `update`, and `oauth` operations. Email login, registration, recovery and resend use the provider CAPTCHA. OTP verification validates Turnstile before contacting Supabase. OAuth can require an adaptive challenge.
 - `POST /api/saved` accepts a comparison operation UUID for idempotent retries. Building saves are naturally idempotent by owner and building ID.
 - Quota failures use 429 and `Retry-After`. Adaptive challenges return the expected action. Retries supply a fresh `X-Turnstile-Token`.
+
+Gemini credentials remain server-only. The AI routes use canonical server reports and return labeled deterministic fallbacks when generation is unavailable; see [Gemini integration](gemini-integration.md). The legacy `/api/advisor` endpoint has been removed.

@@ -6,6 +6,7 @@ import { useAuth } from '../app/AuthContext'
 import { useWorkspace } from '../app/workspace'
 import { AddressSearch } from '../components/AddressSearch'
 import SaveAccess from '../components/SaveAccess'
+import { ShortlistAdvisor } from '../components/ShortlistAdvisor'
 import { RatingEditor } from '../components/RatingEditor'
 import { DiscoveryPriorityReminder, RecentDiscoveryRating } from '../components/DiscoveryPriorityReminder'
 import { EmptyState, ErrorPanel, GradeBadge, ReportLink, Skeleton } from '../components/ui'
@@ -169,6 +170,8 @@ export default function ComparePage() {
             </section>)}
           </details>
         </section>}
+        {comparison && reports.length >= 2 && reports.length <= 3 &&
+          <ShortlistAdvisor accountId={user?.id} comparison={comparison} preferences={preferences} service={housing} />}
         {comparison && comparison.method !== 'relative_shortlist' && <div className="compare-notice">
           <p>{comparison.sharedCategories.length ? 'Comparable categories: ' + comparison.sharedCategories.map(key => categoryLabels[key]).join(', ') + '.' : 'Comparable category scores are unavailable.'}</p>
           {comparison.missingCategories.length > 0 && <p>Missing comparable data: {comparison.missingCategories.map(key => categoryLabels[key]).join(', ')}.</p>}

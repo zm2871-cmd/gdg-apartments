@@ -167,3 +167,37 @@
 @media (max-width: 53rem) {
   .account-menu-content { position: static; width: 100%; box-shadow: none; }
 }
+
+.shortlist-advisor { margin-bottom: 18px; }
+.shortlist-advisor h2 { display: flex; align-items: center; gap: 8px; }
+.shortlist-advisor h2 svg { color: var(--green); flex-shrink: 0; }
+.shortlist-advisor form { margin-top: 14px; }
+.shortlist-advisor label { display: block; margin-bottom: 7px; font-size: .85rem; font-weight: 650; }
+.shortlist-advisor label span { font-weight: 400; }
+.shortlist-advisor textarea { display: block; width: 100%; min-height: 80px; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: .87rem; line-height: 1.55; }
+.shortlist-advisor textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.shortlist-input-notes { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin: 7px 0 13px; color: var(--muted); font-size: .76rem; }
+.shortlist-input-notes span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.shortlist-advisor > .skeleton, .shortlist-advisor > .error-panel { margin-top: 16px; }
+.shortlist-answer { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); font-size: .87rem; line-height: 1.6; overflow-wrap: anywhere; }
+.shortlist-mode { color: var(--green); font-weight: 650; margin-bottom: 8px; }
+.shortlist-summary { max-width: 85ch; }
+.shortlist-advice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 16px; }
+.shortlist-advice-card { min-width: 0; padding: 15px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); }
+.shortlist-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.shortlist-advisor h3 { font-size: .87rem; line-height: 1.5; letter-spacing: 0; }
+.shortlist-fit { padding: 3px 8px; border-radius: 5px; font-size: .75rem; font-weight: 650; white-space: nowrap; }
+.shortlist-advisor ul { padding-left: 18px; }
+.shortlist-advisor li + li { margin-top: 7px; }
+.shortlist-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; margin-top: 18px; }
+.shortlist-notes h3 { margin-bottom: 6px; }
+.shortlist-footer { margin-top: 18px; color: var(--muted); font-size: .76rem; }
+@media (max-width: 480px) {
+  .shortlist-advisor form > .button { width: 100%; white-space: normal; }
+  .shortlist-advice-card { padding: 12px; }
+}
+
+.shortlist-drawer-content { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 20px; margin: 0; }
+.shortlist-drawer .shortlist-advice-grid, .shortlist-drawer .shortlist-notes { grid-template-columns: minmax(0, 1fr); }
+.shortlist-drawer form > .button { width: 100%; white-space: normal; }
+@media (max-width: 480px) { .shortlist-drawer-content { padding: 16px; } }

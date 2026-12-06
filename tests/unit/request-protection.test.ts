@@ -185,3 +185,12 @@ describe('public request boundary', () => {
     expect(network).toHaveBeenCalledTimes(1);
   });
 });
+
+it('enforces shortlist five/hour visitor budget with trusted identities, UTC quota remaining a separate layer',async()=>{
+  vi.stubEnv('RATE_LIMIT_TRUSTED_IP_HEADER','x-platform-client-ip');
+  const req=new Request('http://localhost/api/ai/shortlist',{headers:{'x-platform-client-ip':'192.0.2.10'}});
+  for(let i=0;i<5;i++)await protect(req,'shortlist',{userId:null,cost:0});
+  await expect(protect(req,'shortlist',{userId:null,cost:0})).rejects.toMatchObject({code:'RATE_LIMIT'});
+  const other=new Request('http://localhost/api/ai/shortlist',{headers:{'x-platform-client-ip':'198.51.100.10'}});
+  await expect(protect(other,'shortlist',{userId:null,cost:0})).resolves.toBeTypeOf('function');
+});

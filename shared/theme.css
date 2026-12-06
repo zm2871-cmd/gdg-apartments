@@ -3,6 +3,7 @@
   --green-hover: #065f46;
   --green-light: #dcf7ea;
   --surface: #fff;
+  --surface-soft: var(--canvas);
   --canvas: #f4faf7;
   --text: #0f1f1a;
   --muted: #4b5f57;
