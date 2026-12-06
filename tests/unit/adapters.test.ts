@@ -4,6 +4,12 @@ afterEach(()=>vi.unstubAllGlobals());
 it('normalizes HPD severity and redacts units',()=>{const r=normalize('violations',{violationid:'1',inspectiondate:'2026-01-01',class:'C',novdescription:'Repair apartment 5A heat',violationstatus:'Close'},identity)!;expect(r.severity).toBe(6);expect(r.kind).toBe('violation');expect(r.description).not.toContain('5A');expect(r.scope).toBe('building');});
 it('keeps complaint scope and reliability separate',()=>{const r=normalize('noise',{unique_key:'2',created_date:'2026-01-01',complaint_type:'Noise - Residential',status:'Closed'},identity)!;expect(r.kind).toBe('complaint');expect(r.scope).toBe('nearby');});
 it('negative inspection is not positive risk evidence',()=>expect(normalize('rodents',{job_id:'1',inspection_date:'2026-01-01',result:'Passed'},identity)?.positive).toBe(false));
+it('rat-activity failures count as problems; other results do not',()=>{
+  const rodent=(result:string)=>normalize('rodents',{job_id:'1',inspection_date:'2026-01-01',result},identity)?.positive;
+  // Labels DOHMH has used since 2023, plus the older one.
+  for(const result of ['Failed for Rat Activity','Failed for Rat Activity and Other Reason','Active Rat Signs'])expect(rodent(result)).toBe(true);
+  for(const result of ['Passed','Failed for Other Reason','Bait applied','Monitoring visit','Stoppage done','Cleanup done'])expect(rodent(result)).toBe(false);
+});
 it('malformed dates are not fabricated',()=>expect(normalize('violations',{violationid:'1'},identity)).toBeNull());
 it('rejects arbitrary URL fetching',async()=>{await expect(officialFetch('https://evil.example/test')).rejects.toThrow('Unapproved');await expect(officialFetch('http://data.cityofnewyork.us/test')).rejects.toThrow('Unapproved');});
 it('validates identifiers and quotes literals',()=>{expect(()=>numeric("1' OR 1=1")).toThrow();expect(literal("O'NEIL")).toBe("'O''NEIL'");});
