@@ -203,31 +203,33 @@
 @media (max-width: 480px) { .shortlist-drawer-content { padding: 16px; } }
 
 /* Ranking evidence: separate the overview, grade key and supporting records. */
-.compare-summary { font-size: .9rem; line-height: 1.65; }
-.compare-summary > h2 { margin-bottom: 12px; font-size: 1.15rem; }
-.compare-summary > p { max-width: 95ch; margin-top: 12px; }
+.compare-summary { padding: 32px; font-size: .9rem; line-height: 1.75; }
+.compare-summary > h2 { margin-bottom: 16px; font-size: 1.15rem; color: var(--green-hover); }
+.compare-summary > p { max-width: 85ch; margin-top: 16px; }
 .compare-summary > p strong { font-weight: 600; }
 .compare-summary > ol { display: grid; gap: 8px; margin: 16px 0; padding-left: 24px; }
-.compare-summary .grade-legend { margin-top: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); }
+.compare-summary .grade-legend { margin-top: 24px; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-soft); }
 .grade-legend-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 8px; }
-.grade-legend-heading strong { font-weight: 600; }
+.grade-legend-heading strong { color: var(--green-hover); font-weight: 600; }
 .grade-legend-badges { display: inline-flex; gap: 8px; }
 .grade-legend-badges .grade-badge { margin: 0; }
 .compare-summary .grade-legend p { max-width: 85ch; font-size: .82rem; color: var(--muted); }
-.ranking-details { margin-top: 20px; border-top: 1px solid var(--border); }
-.ranking-details > summary { padding: 16px 0; font-weight: 600; cursor: pointer; }
-.ranking-category { display: grid; gap: 12px; padding: 20px 0; border-top: 1px solid var(--border); }
-.ranking-category h3 { font-size: .95rem; font-weight: 600; letter-spacing: normal; line-height: 1.5; }
+.ranking-details { margin-top: 28px; border-top: 1px solid var(--border); }
+.ranking-details > summary { padding: 20px 0; color: var(--green-hover); font-weight: 600; cursor: pointer; }
+.ranking-category { display: grid; gap: 16px; margin-top: 20px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-soft); }
+.ranking-category h3 { color: var(--green-hover); font-size: .95rem; font-weight: 600; letter-spacing: normal; line-height: 1.5; }
 .ranking-category h3 .muted { font-size: .82rem; font-weight: 400; }
 .ranking-category > p { max-width: 95ch; }
 .ranking-category .ranking-metric { font-size: .8rem; color: var(--muted); }
-.ranking-building-evidence { padding: 12px 16px; border-left: 2px solid var(--border); background: var(--surface-soft); border-radius: 0 4px 4px 0; }
-.ranking-building-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.ranking-building-evidence { padding: 20px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-control); }
+.ranking-building-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
 .ranking-building-heading strong { min-width: 0; overflow-wrap: anywhere; font-size: .85rem; font-weight: 600; }
-.ranking-burden { flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ranking-burden { flex-shrink: 0; padding: 0 8px; border-radius: 4px; background: var(--surface-soft); color: var(--green-hover); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ranking-building-evidence > p, .ranking-building-evidence ul { font-size: .82rem; line-height: 1.65; }
 .ranking-building-evidence ul { display: grid; gap: 8px; padding-left: 20px; margin-top: 8px; }
 @media (max-width: 480px) {
-  .compare-summary .grade-legend { padding: 12px; }
-  .ranking-building-evidence { padding: 12px; }
+  .compare-summary { padding: 20px; }
+  .compare-summary .grade-legend { padding: 16px; }
+  .ranking-category { padding: 16px; }
+  .ranking-building-evidence { padding: 16px; }
 }
