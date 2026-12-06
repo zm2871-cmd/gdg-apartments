@@ -94,6 +94,7 @@ test('embedded account forms submit a verification code and a recovery request',
   await expect(page.getByRole('list',{name:'Password requirements'}).locator('[data-met="true"]')).toHaveCount(4);
   await page.getByRole('button',{name:'Create account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Verify your email'})).toBeVisible();
+  await expect(page.getByText('Open the confirmation link in this browser, or enter the six-digit code from your email.')).toBeVisible();
   await page.getByLabel('Six-digit verification code').fill('042871');
   await page.getByRole('button',{name:'Verify code'}).click();
   await expect(page.getByText('Email verified.')).toBeVisible();

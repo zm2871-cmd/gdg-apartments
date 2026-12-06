@@ -61,7 +61,7 @@ describe('authentication and intended saves', () => {
     auth.signUp.mockResolvedValue({data: {session: null}, error: null});
     const response = await POST(request({action: 'register', email, password, confirmation: password, captcha: 'test-token'}));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({message: expect.stringContaining('six-digit')});
+    expect(await response.json()).toMatchObject({message: expect.stringContaining('confirmation link or a six-digit code')});
     expect(claimCaptchaToken).toHaveBeenCalledWith(expect.any(Request), 'test-token', 'register');
     expect(auth.signUp).toHaveBeenCalledWith({email, password, options: {
       captchaToken: 'test-token', emailRedirectTo: 'https://home.example/auth/callback?next=%2F',
@@ -98,6 +98,23 @@ describe('authentication and intended saves', () => {
     expect(response.headers.get('Retry-After')).toBe('1200');
     expect(protect.mock.calls.map(call => call[1])).toEqual(['verification-resend-minute', 'verification-resend-hour']);
     expect(auth.resend).not.toHaveBeenCalled();
+  });
+
+  it('keeps the requested destination when resending the signup email', async () => {
+    auth.resend.mockResolvedValue({error: null});
+    const response = await POST(request({action: 'resend', email, captcha: 'test-token', destination: '/saved'}));
+    expect(response.status).toBe(200);
+    expect(auth.resend).toHaveBeenCalledWith({type: 'signup', email, options: {
+      captchaToken: 'test-token', emailRedirectTo: 'https://home.example/auth/callback?next=%2Fsaved',
+    }});
+  });
+
+  it('uses the callback flow ID to select the matching PKCE verifier', async () => {
+    auth.exchangeCodeForSession.mockResolvedValue({data: {user: authUser}, error: null});
+    auth.getClaims.mockResolvedValue({data: {claims: {}}, error: null});
+    const response = await callback(new Request('https://home.example/auth/callback?code=fake&sb_flow_id=signup-flow&next=/saved'));
+    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('fake', {flowId: 'signup-flow'});
+    expect(response.headers.get('Location')).toBe('https://home.example/saved');
   });
 
   it('uses a single Google PKCE flow for account creation and sign-in', async () => {

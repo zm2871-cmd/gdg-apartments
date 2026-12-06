@@ -54,7 +54,7 @@ export const authSchema = z.discriminatedUnion('action', [
     .refine(value => value.password === value.confirmation, {path: ['confirmation']}),
   z.object({action: z.literal('login'), email, password: z.string().min(1).max(256), captcha, destination}),
   z.object({action: z.literal('verify'), email, code: z.string().regex(/^\d{6}$/), captcha, destination}),
-  z.object({action: z.literal('resend'), email, captcha}),
+  z.object({action: z.literal('resend'), email, captcha, destination}),
   z.object({action: z.literal('recover'), email, captcha, destination}),
   z.object({action: z.literal('oauth'), captcha, destination}),
   z.object({action: z.literal('update'), password: newPassword, confirmation: z.string().max(256), destination})

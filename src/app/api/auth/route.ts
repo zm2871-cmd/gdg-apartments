@@ -63,7 +63,7 @@ export async function POST(req: Request) {
       else await claimCaptchaToken(req, input.captcha, input.action);
     }
     const options = {captchaToken: input.captcha};
-    const verified = 'If this address needs verification, a six-digit code will arrive by email.';
+    const verified = 'If this address needs verification, check your inbox for a confirmation link or a six-digit code.';
     switch (input.action) {
       case 'login': {
         const {data, error} = await db.auth.signInWithPassword({email: input.email, password: input.password, options});
@@ -94,7 +94,9 @@ export async function POST(req: Request) {
         return json({destination});
       }
       case 'resend': {
-        const {error} = await db.auth.resend({type: 'signup', email: input.email, options});
+        const {error} = await db.auth.resend({
+          type: 'signup', email: input.email, options: {...options, emailRedirectTo: callback.toString()},
+        });
         return providerFailure(error) ?? json({message: verified});
       }
       case 'recover': {

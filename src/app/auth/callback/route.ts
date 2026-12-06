@@ -11,11 +11,12 @@ export async function GET(req: Request) {
   const destination = safeDestination(url.searchParams.get('next'), '/');
   const retry = new URLSearchParams({mode: 'login', error: 'signin', next: destination});
   const code = url.searchParams.get('code');
+  const flowId = url.searchParams.get('sb_flow_id');
   if (!code || code.length > 2048 || url.searchParams.has('error')) return redirect('/login?' + retry);
   try {
     const db = await session();
     if (!db) return redirect('/login?' + retry);
-    const {data, error} = await db.auth.exchangeCodeForSession(code);
+    const {data, error} = await db.auth.exchangeCodeForSession(code, flowId ? {flowId} : undefined);
     if (error || !data.user?.email_confirmed_at || data.user.is_anonymous) {
       if (data.session) await db.auth.signOut({scope: 'local'});
       return redirect('/login?' + retry);

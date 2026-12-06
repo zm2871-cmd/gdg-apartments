@@ -45,7 +45,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   const descriptions: Record<AuthMode, string> = {
     login: 'Log in to return to your saved properties and preferences.',
     register: 'Save properties and sync your preferences across devices.',
-    verify: email && !editingEmail ? 'Enter the six-digit code sent to ' + email + '.' : 'Enter your email address and the six-digit code from your inbox.',
+    verify: 'Open the confirmation link in this browser, or enter the six-digit code from your email.',
     recover: 'We’ll email you a secure link to reset your password.',
     update: 'Choose a new password for your Hearthstone Hub account.',
   };
@@ -84,7 +84,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
     if (inFlight.current) return;
     setFailedStatus(false);
     if (action === 'resend' && Date.now() < resendAt) {
-      setStatus('Wait a minute after your last code before resending.');
+      setStatus('Wait a minute before requesting another email.');
       return;
     }
     if (newPassword && action === mode) {
@@ -145,7 +145,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
   };
   const showResendChallenge = hasCaptcha || challenge === 'resend';
   const resend = <button className="auth-link" type="button" disabled={busy || remaining > 0 || !email.includes('@') || (showResendChallenge && !resendCaptcha)}
-    onClick={() => void send('resend')}>{pending === 'resend' ? 'Sending…' : remaining ? `Resend code in ${remaining}s` : 'Resend code'}</button>;
+    onClick={() => void send('resend')}>{pending === 'resend' ? 'Sending…' : remaining ? `Resend email in ${remaining}s` : 'Resend email'}</button>;
 
   return <>
     <AuthHeading title={titles[mode]} description={descriptions[mode]} />
@@ -199,7 +199,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
       {mode === 'register' && <p>Already have an account? <Link className="auth-link" to={switchUrl('/login')}>Log in</Link></p>}
       {mode === 'verify' && <>
         {showResendChallenge && remaining === 0 ? <details className="auth-context" open={challenge === 'resend' || undefined}>
-          <summary>Request another code</summary><Turnstile key={'resend-' + nonce} action="resend" onToken={setResendCaptcha} />{resend}
+          <summary>Request another verification email</summary><Turnstile key={'resend-' + nonce} action="resend" onToken={setResendCaptcha} />{resend}
         </details> : resend}
         {email && !editingEmail && <button type="button" className="auth-link" disabled={busy} onClick={() => {
           if (initialMode === 'register') changeMode('register');
