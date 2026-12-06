@@ -57,6 +57,24 @@ export type Issue = {
   /** False when the record found no problem, e.g. a passed inspection. Missing means it did. */
   problem?: boolean
 }
+/** Who runs a building, from its HPD registration. */
+export type LandlordContact = { name: string; kind: 'company' | 'person' }
+export type Landlord = {
+  registered: boolean
+  owner?: LandlordContact
+  agent?: LandlordContact
+  lastRegistered?: string
+  registrationEnds?: string
+  registrationExpired?: boolean
+  /** null: the other-buildings lookup failed. Missing: there is no company to look up. */
+  portfolio?: {
+    company: string; role: 'agent' | 'owner'; buildings: number; capped: boolean
+    thisBuildingOpen: number; othersOpen: number
+    others: { address: string; borough: string; openViolations: number }[]
+  } | null
+  checkedAt: string
+  sources: string[]
+}
 export type NearbyMarker = {
   id: string
   category: GradeCategory

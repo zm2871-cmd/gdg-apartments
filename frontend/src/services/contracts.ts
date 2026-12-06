@@ -1,6 +1,6 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type {
-  AssistantMessage, Building, BuildingComparison, BuildingReport, CategoryWeights, RatingPreferences, ScoringOptions, ShortlistAdvice, ShortlistAdviceInput,
+  AssistantMessage, Building, BuildingComparison, BuildingReport, CategoryWeights, Landlord, RatingPreferences, ScoringOptions, ShortlistAdvice, ShortlistAdviceInput,
 } from '../domain'
 
 export type AccountProfile = { id?: string; email: string | null; preferences: CategoryWeights | null }
@@ -13,6 +13,7 @@ export interface HousingDataProvider extends ScoringService {
   readonly mode: 'mock' | 'api'
   explainShortlist?(input: ShortlistAdviceInput, signal?: AbortSignal): Promise<ShortlistAdvice>
   getBuildingSummary?(id: string, signal?: AbortSignal): Promise<{summary: string; fallback: boolean; checkedAt: string}>
+  getLandlord?(id: string, signal?: AbortSignal): Promise<Landlord>
   searchBuildings(query: string, signal?: AbortSignal): Promise<Building[]>
   resolveBuilding(building: Building, signal?: AbortSignal): Promise<Building>
   getBuildingReport(id: string, signal?: AbortSignal): Promise<BuildingReport>

@@ -5,6 +5,13 @@ test('live report shows readable building records first, says when noise data fa
   const id = 'nyc-123456789012345678901234'
   await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}))
   await page.route('**/api/ai/summary', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
+  await page.route('**/api/buildings/' + id + '/landlord', route => route.fulfill({json: {
+    registered: true, owner: {name: 'TEST OWNER LLC', kind: 'company'}, agent: {name: 'TEST MGMT CORP', kind: 'company'},
+    lastRegistered: '2025-07-01', registrationEnds: '2026-09-01', registrationExpired: true, checkedAt: '2026-11-01T00:00:00Z',
+    sources: ['https://data.cityofnewyork.us/d/tesw-yqqr'],
+    portfolio: {company: 'TEST MGMT CORP', role: 'agent', buildings: 3, capped: false, thisBuildingOpen: 4, othersOpen: 33,
+      others: [{address: '1 MAIN STREET', borough: 'BRONX', openViolations: 30}, {address: '9 PARK AVENUE', borough: 'MANHATTAN', openViolations: 3}]},
+  }}))
   await page.route('**/api/buildings/' + id, route => route.fulfill({json: {
     identity: {id, address: 'Test building', borough: 'Queens', confidence: 'building', lat: 40.7, lng: -73.9},
     checkedAt: '2026-11-01', demo: false,
@@ -56,6 +63,14 @@ test('live report shows readable building records first, says when noise data fa
   await expect(trends.getByRole('row', {name: /Repairs/})).toContainText('001About the same')
   await expect(trends.getByRole('row', {name: /Rats & pests/})).toContainText('000None on record')
 
+  // Who runs the building, from the HPD registration.
+  const landlord = page.getByRole('region', {name: 'Who runs this building?'})
+  await expect(landlord.getByText('TEST OWNER LLC')).toBeVisible()
+  await expect(landlord.getByText('TEST MGMT CORP', {exact: true})).toBeVisible()
+  await expect(landlord.getByText('Expired Sep 1, 2026')).toBeVisible()
+  await expect(landlord).toContainText('Its other buildings average 16.5 open housing violations each (33 in total); this building has 4.')
+  await expect(landlord.getByRole('listitem').first()).toHaveText('1 MAIN STREET, Bronx30 open violations')
+
   const records = page.getByRole('region', {name: 'Recent issue records'})
   await expect(records.getByRole('heading', {name: 'Repair the roof so that it will not leak'})).toBeVisible()
   await expect(records).not.toContainText('ADM CODE')
@@ -70,4 +85,40 @@ test('live report shows readable building records first, says when noise data fa
   await expect(page.getByText('Nearby noise data is unavailable right now. Try again later.')).toBeVisible()
   await expect(page.getByText('No mapped issues for this filter.')).toHaveCount(0)
   await expect(page.getByRole('heading', {name: 'What changed?'})).toHaveCount(0)
+})
+
+test('landlord panel keeps the owner when other buildings fail and says when there is no registration', async ({page}) => {
+  const id = 'nyc-123456789012345678901234'
+  let landlord: object = {registered: true, owner: {name: 'OWNER LLC', kind: 'company'}, portfolio: null, checkedAt: '2026-11-01T00:00:00Z', sources: []}
+  await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}))
+  await page.route('**/api/ai/summary', route => route.fulfill({status: 503, json: {error: {message: 'Unavailable'}}}))
+  await page.route('**/api/buildings/' + id + '/landlord', route => route.fulfill({json: landlord}))
+  await page.route('**/api/buildings/' + id, route => route.fulfill({json: {
+    identity: {id, address: 'Test building', borough: 'Queens', confidence: 'building', lat: 40.7, lng: -73.9},
+    checkedAt: '2026-11-01', demo: false, scores: [], records: [], coverage: [],
+  }}))
+  const mount = async () => {
+    await page.goto('/building/' + id)
+    await page.evaluate(async () => {
+      // @ts-expect-error Vite browser module.
+      const {default: {createElement}} = await import('/node_modules/.vite/deps/react.js')
+      // @ts-expect-error Vite browser module.
+      const {default: {createRoot}} = await import('/node_modules/.vite/deps/react-dom_client.js')
+      // @ts-expect-error Vite source module.
+      const {default: App} = await import('/src/app/App.tsx')
+      // @ts-expect-error Vite source module.
+      const {createServices} = await import('/src/services/runtime.ts')
+      const services = createServices({VITE_DATA_PROVIDER: 'api', VITE_API_BASE_URL: '/api'}, localStorage)
+      const container = document.createElement('div'); document.body.replaceChildren(container)
+      createRoot(container).render(createElement(App, {services}))
+    })
+  }
+  await mount()
+  const panel = page.getByRole('region', {name: 'Who runs this building?'})
+  await expect(panel.getByText('OWNER LLC')).toBeVisible()
+  await expect(panel.getByText("Couldn't load this company's other buildings right now.")).toBeVisible()
+
+  landlord = {registered: false, checkedAt: '2026-11-01T00:00:00Z', sources: []}
+  await mount()
+  await expect(panel.getByText(/No HPD registration found/)).toBeVisible()
 })

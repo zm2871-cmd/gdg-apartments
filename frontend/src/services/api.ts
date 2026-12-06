@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   categories, type Building, type BuildingReport, type CategoryWeights, type Coverage, type Grade, type GradeCategory,
-  type Issue, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdviceInput,
+  type Issue, type Landlord, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdviceInput,
 } from '../domain'
 import { ServiceError, type AccountProfile, type HousingDataProvider, type SavedAdapter, type SavedComparison, type AssistantService } from './contracts'
 import { getChallengeToken } from './securityChallenge'
@@ -247,6 +247,21 @@ export class ApiHousingDataProvider implements HousingDataProvider {
       }
     }
     return advice
+  }
+
+  async getLandlord(buildingId: string, signal?: AbortSignal): Promise<Landlord> {
+    const contact = z.object({ name: z.string().min(1).max(200), kind: z.enum(['company', 'person']) })
+    const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+    return this.client.request(`/buildings/${encodeURIComponent(buildingId)}/landlord`, z.object({
+      registered: z.boolean(), owner: contact.optional(), agent: contact.optional(),
+      lastRegistered: day.optional(), registrationEnds: day.optional(), registrationExpired: z.boolean().optional(),
+      portfolio: z.object({
+        company: z.string().min(1).max(200), role: z.enum(['agent', 'owner']), buildings: z.number().int().nonnegative(), capped: z.boolean(),
+        thisBuildingOpen: z.number().int().nonnegative(), othersOpen: z.number().int().nonnegative(),
+        others: z.array(z.object({ address: z.string().max(200), borough: z.string().max(40), openViolations: z.number().int().nonnegative() })).max(10),
+      }).nullable().optional(),
+      checkedAt: date, sources: z.array(z.string()).max(5),
+    }), { signal })
   }
 
   async getBuildingSummary(buildingId: string, signal?: AbortSignal) {

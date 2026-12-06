@@ -1,4 +1,4 @@
-export const datasets = { registrations: 'tesw-yqqr', violations: 'wvxf-dwi5', bedbugs: 'wz6d-d3jb', rodents: 'p937-wjvj', requests: 'erm2-nwe9', noise: 'erm2-nwe9', pluto: '64uk-42ks' } as const;
+export const datasets = { registrations: 'tesw-yqqr', contacts: 'feu5-w2e2', violations: 'wvxf-dwi5', bedbugs: 'wz6d-d3jb', rodents: 'p937-wjvj', requests: 'erm2-nwe9', noise: 'erm2-nwe9', pluto: '64uk-42ks' } as const;
 export type Source = keyof typeof datasets;
-export const sourceNames: Record<Source, string> = { registrations: 'HPD registrations', violations: 'HPD violations', bedbugs: 'HPD bedbug filings', rodents: 'DOHMH rodent inspections', requests: 'NYC 311 requests', noise: 'NYC 311 nearby noise', pluto: 'DCP PLUTO' };
+export const sourceNames: Record<Source, string> = { registrations: 'HPD registrations', contacts: 'HPD registration contacts', violations: 'HPD violations', bedbugs: 'HPD bedbug filings', rodents: 'DOHMH rodent inspections', requests: 'NYC 311 requests', noise: 'NYC 311 nearby noise', pluto: 'DCP PLUTO' };
 export const sourceUrl = (source: Source) => `https://data.cityofnewyork.us/d/${datasets[source]}`;

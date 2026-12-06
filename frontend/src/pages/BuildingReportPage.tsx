@@ -11,6 +11,7 @@ import { BuildingActions, EmptyState, ErrorPanel, Skeleton } from '../components
 import { formatDate, locality, type BuildingReport, type GradeCategory } from '../domain'
 import { OpenNow } from '../components/OpenNow'
 import { TrendPanel } from '../components/TrendPanel'
+import { LandlordPanel } from '../components/LandlordPanel'
 import { ReportLoading } from '../components/ReportLoading'
 import { InteriorGallery } from '../components/InteriorGallery'
 import { AtAGlance } from '../components/AtAGlance'
@@ -77,6 +78,7 @@ function Report({ report }: { report: BuildingReport }) {
           <NeighborhoodMap building={building} markers={nearby}
             noiseUnavailable={grades.find(grade => grade.category === 'noise')?.coverage === 'unavailable'} />
         </Suspense>
+        <LandlordPanel building={building} />
         <BuildingImagery key={building.id} building={building} />
         <InteriorGallery key={building.id + '-photos'} photos={report.interiorPhotos} />
         {/* Live reports have no change history yet; hide the box instead of showing an empty one. */}

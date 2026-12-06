@@ -28,6 +28,8 @@ const policies = {
   // Match shortlist's visitor cap; the authenticated UTC-day RPC remains authoritative.
   shortlist: [5, 10, hour, 5],
   summary: [15, 40, hour],
+  // Registration lookups: a few city queries each, cached for a day per building.
+  landlord: [30, 90, hour],
   login: [5, 5, 5 * minute],
   register: [5, 5, hour],
   recover: [3, 3, hour],
