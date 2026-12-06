@@ -18,7 +18,11 @@ test('searches, opens a report, expands grade evidence, and filters the map', as
   await page.getByRole('button', { name: 'Nearby pest record', exact: true }).click()
   await expect(page.getByText('Sample pest complaint on the adjacent block.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Show more issues' })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Recent issue records' }).locator('li')).toHaveCount(5)
+  // The building's own 4 records show first; the nearby noise complaint is one click away.
+  const records = page.getByRole('region', { name: 'Recent issue records' }).locator('li')
+  await expect(records).toHaveCount(4)
+  await page.getByRole('button', { name: 'Show 1 nearby complaint' }).click()
+  await expect(records).toHaveCount(5)
 })
 
 test('persists a saved building, compares it, replaces a selection, and removes it', async ({ page }) => {
