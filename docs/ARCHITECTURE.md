@@ -25,6 +25,8 @@ Each deployable application uses its own npm manifest, lockfile, and environment
 
 The frontend also has ignored dependency, build, and test-output directories. The tracked-file audit found no committed `node_modules`, `dist`, `.next`, or test outputs.
 
+Gemini powers the single-building Report Assistant and At a Glance summary and Shortlist Advisor through server-only routes using public report evidence and labeled deterministic fallbacks; see [Gemini integration](gemini-integration.md). That guide documents the current model, timeouts, assistant retries, structured summary validation, and bounded in-process summary cache; shortlist ranking remains deterministic.
+
 Following the folder audit and the repository owner's cleanup request, the unused `aptsignal-auth/` application and `prototype/` experiment were removed. Neither active application imported them. The frontend retains its centralized Supabase OAuth implementation, and the root application retains its own cookie authentication and integrated Gemini advice. The removed source remains in Git history.
 
 There is no root GitHub Actions workflow on this branch.
@@ -52,7 +54,7 @@ The existing ingestion route refreshes an oldest known building, upserts evidenc
 
 ## API and authentication boundaries
 
-`frontend/src/services/contracts.ts` defines the housing, scoring, saved-property, and authentication interfaces. `runtime.ts` selects mock or API housing data. `api.ts` uses `VITE_API_BASE_URL` and validates responses against the [existing API contract](API.md). Browser code imports only frontend modules and installed frontend dependencies.
+`frontend/src/services/contracts.ts` defines the housing, scoring, saved-property, and authentication interfaces. `runtime.ts` selects mock or API housing data. `api.ts` uses `VITE_API_BASE_URL` and validates responses against the [existing API contract](API.md). Browser code imports browser-safe frontend modules, installed frontend dependencies and the shared pure `rankShortlist` implementation; it does not import server-only report or Gemini modules.
 
 The frontend has one centralized Supabase client in `frontend/src/lib/supabase.ts`. It starts Google or GitHub OAuth and the retained email-link flow. Its `/auth/callback` route completes PKCE once, verifies the returned user, and restores a validated internal destination. The Auth provider listens for initial sessions, sign-in, sign-out, token refresh, and user updates. Protected routes control UI access. The backend independently controls access to private resources.
 
@@ -60,7 +62,7 @@ Mock saves use separate storage keys for anonymous visitors and individual Supab
 
 The root app retains its existing cookie-auth flow. It can share a Supabase project and identities with the frontend. Sharing a project does not automatically share cookies or sessions between the applications. Credentials and secrets remain in each app's ignored local environment or deployment configuration.
 
-The frontend report assistant calls the Gemini advice endpoint in API mode. The existing root `/api/advisor` stays deterministic. A separate root `/api/ai/advice` route can call Gemini for a live building report when its server key is configured, with a deterministic fallback. Its implementation is documented in [the Gemini integration notes](gemini-integration.md). The previous architecture document's repository-wide AI-disabled statement predates this route.
+The frontend Report Assistant, At a Glance and Shortlist Advisor call their server-only Gemini routes in API mode. They retain labeled deterministic fallbacks; the shortlist adapter renders server-owned facts and validates Gemini-selected interpretations against the server ranking. The old `/api/advisor` route and locked advisor implementation are removed. See [the Gemini integration notes](gemini-integration.md) for current contracts and safeguards.
 
 ## Deployment
 
@@ -97,3 +99,5 @@ The initial cleanup build on Next.js 16.4.3 stopped after compilation with a sec
 The initial root TypeScript check included Vite source and encountered stale local dependency installation. Root lint included the generated frontend bundle. Reinstalling root dependencies and excluding the independent frontend package resolved those checks.
 
 Browser authentication tests use mocked Supabase endpoints. Live OAuth, NYC queries, database migrations, RLS user-creation checks, and hosted deployments were outside the verification run.
+
+Shortlist generations use protected report loading and main’s shared budgets. Explicit Bearer/cookie/account credentials must verify before loading reports; the verified user’s database client reserves the UTC daily quota. Gemini selects fact/interpretation IDs; the server renders factual explanations and validates fits against the recomputed ranking.

@@ -25,6 +25,8 @@ const policies = {
   'comprehensive-discovery': [3, 10, hour, 2],
   'discovery-source': [200, 600, hour],
   advisor: [10, 30, hour, 5],
+  // Match shortlist's visitor cap; the authenticated UTC-day RPC remains authoritative.
+  shortlist: [5, 10, hour, 5],
   summary: [15, 40, hour],
   login: [5, 5, 5 * minute],
   register: [5, 5, hour],

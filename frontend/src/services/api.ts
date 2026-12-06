@@ -1,12 +1,14 @@
 import { z } from 'zod'
 import {
   categories, type Building, type BuildingReport, type CategoryWeights, type Coverage, type Grade, type GradeCategory,
-  type Issue, type RatingPreferences, type ScoringOptions, type Source,
+  type Issue, type RatingPreferences, type ScoringOptions, type Source, type ShortlistAdviceInput,
 } from '../domain'
 import { ServiceError, type AccountProfile, type HousingDataProvider, type SavedAdapter, type SavedComparison, type AssistantService } from './contracts'
 import { getChallengeToken } from './securityChallenge'
 import { validatePreferences, weightsSchema } from './preferences'
 import { cleanRecordText } from '../lib/record-text'
+import { MockHousingDataProvider } from './mock'
+import { shortlistRequest } from './shortlist'
 
 const category = z.enum(categories)
 const id = z.string().min(1).max(150)
@@ -65,7 +67,7 @@ const comparisonSchema = z.object({
   }).nullable().optional(),
 })
 
-type ApiRequestOptions = RequestInit & { requiresAuth?: boolean; authenticatedUserId?: string }
+type ApiRequestOptions = RequestInit & { optionalAuth?: boolean; requiresAuth?: boolean; authenticatedUserId?: string }
 
 export function apiResponseError(response: Response, payload: unknown, fallback: string) {
   const parsed = z.object({ error: z.object({ message: z.string(), code: z.string().optional(), action: z.string().optional() }) }).safeParse(payload)
@@ -88,20 +90,20 @@ export class ApiClient {
   }
 
   async fetchResponse(path: string, options: ApiRequestOptions = {}) {
-    const { requiresAuth, authenticatedUserId, ...request } = options
+    const { optionalAuth, requiresAuth, authenticatedUserId, ...request } = options
     request.signal?.throwIfAborted()
     const headers = new Headers(request.headers)
-    if (requiresAuth && authenticatedUserId) headers.set('X-Hearthstone-Account', authenticatedUserId)
+    if ((requiresAuth || optionalAuth) && authenticatedUserId) headers.set('X-Hearthstone-Account', authenticatedUserId)
     if (!headers.has('Accept')) headers.set('Accept', 'application/json')
     if (request.body) headers.set('Content-Type', 'application/json')
-    if (requiresAuth && this.getAccessToken) {
+    if ((requiresAuth || optionalAuth) && this.getAccessToken) {
       const token = await this.getAccessToken(authenticatedUserId)
-      if (!token) throw new ServiceError('Sign in to access your account.', 401)
-      headers.set('Authorization', 'Bearer ' + token)
+      if (!token && (requiresAuth || authenticatedUserId)) throw new ServiceError('Sign in to access your account.', 401)
+      if (token) headers.set('Authorization', 'Bearer ' + token)
     }
     request.signal?.throwIfAborted()
     const send = () => this.fetcher(this.base + path, {
-      ...request, credentials: requiresAuth && this.getAccessToken ? 'omit' : 'include', headers,
+      ...request, credentials: headers.has('Authorization') ? 'omit' : 'include', headers,
     })
     try {
       let response = await send()
@@ -203,7 +205,50 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
   }
 }
 
+const shortlistBuildingSchema = z.object({
+  id, fit: z.enum(['great', 'ok', 'poor']), reasons: z.array(z.string().trim().min(1).max(200)).min(1).max(3),
+}).strict()
+const shortlistFields = {
+  status: z.enum(['ranked', 'tied', 'insufficient_evidence']), rankedIds: z.array(id).min(2).max(3),
+  buildings: z.array(shortlistBuildingSchema).min(2).max(3),
+  watchOuts: z.array(z.string().trim().min(1)).max(3), dataGaps: z.array(z.string().trim().min(1)).max(3), checkedAt: date,
+}
+const shortlistAdviceSchema = z.discriminatedUnion('mode', [
+  z.object({...shortlistFields, mode: z.literal('ai'), summary: z.string().trim().min(20).max(600)}).strict(),
+  z.object({...shortlistFields, mode: z.literal('fallback'), summary: z.string().trim().min(1),
+    buildings: z.array(shortlistBuildingSchema.extend({fit: z.null()})).min(2).max(3),
+  }).strict(),
+])
+
 export class ApiHousingDataProvider implements HousingDataProvider {
+  async explainShortlist(input: ShortlistAdviceInput, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (input.comparison.reports.every(report => report.building.sample)) {
+      return new MockHousingDataProvider().explainShortlist(input, signal)
+    }
+    const {ids, rankedIds, weights, situation} = shortlistRequest(input, this.scoring)
+    const advice = await this.client.request('/ai/shortlist', shortlistAdviceSchema, {
+      optionalAuth: true, authenticatedUserId: input.accountId,
+      method: 'POST', signal, body: JSON.stringify({ids, weights, situation}),
+    })
+    if (advice.status !== input.comparison.details?.status ||
+      advice.rankedIds.length !== rankedIds.length || advice.rankedIds.some((id, index) => id !== rankedIds[index]) ||
+      advice.buildings.length !== rankedIds.length || advice.buildings.some((building, index) => building.id !== rankedIds[index])) {
+      throw new ServiceError('The shortlist changed. Refresh the comparison and try again.')
+    }
+    if (advice.mode === 'ai') {
+      const points = {great: 2, ok: 1, poor: 0}
+      const scores = input.comparison.weighted
+      if (advice.buildings.some((building, index) => index > 0 &&
+        (advice.status !== 'ranked' || scores.find(row => row.id === building.id)?.value === scores.find(row => row.id === advice.buildings[index - 1].id)?.value
+          ? building.fit !== advice.buildings[index - 1].fit
+          : points[building.fit] > points[advice.buildings[index - 1].fit]))) {
+        throw new ServiceError('The answer conflicts with the shortlist ranking.')
+      }
+    }
+    return advice
+  }
+
   async getBuildingSummary(buildingId: string, signal?: AbortSignal) {
     return this.client.request('/ai/summary', z.object({summary: z.string().min(1), fallback: z.boolean(), checkedAt: date}), {
       method: 'POST', body: JSON.stringify({buildingId}), signal,

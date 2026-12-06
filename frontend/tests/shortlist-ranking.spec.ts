@@ -83,6 +83,20 @@ test('ranks selected saved buildings and shows the records behind the order', as
   await expect(summary.getByText(/Left out:.*Nearby noise/)).toBeVisible()
   await expect(summary.locator('ol li').first()).toContainText('2 Second Street')
   await expect(summary.locator('.grade-legend')).toContainText('An F is not a citywide grade.')
+  // Grade colors are shared by the legend and live ranking cards.
+  for (const [letter, foreground, background] of [
+    ['A', 'rgb(20, 83, 45)', 'rgb(205, 238, 214)'],
+    ['B', 'rgb(61, 90, 10)', 'rgb(228, 242, 189)'],
+    ['C', 'rgb(107, 80, 0)', 'rgb(253, 238, 176)'],
+    ['D', 'rgb(138, 58, 0)', 'rgb(253, 217, 184)'],
+    ['F', 'rgb(142, 31, 26)', 'rgb(248, 207, 202)'],
+  ]) {
+    for (const badge of await page.locator(`.grade-${letter}`).all()) {
+      await expect(badge).toHaveCSS('color', foreground)
+      await expect(badge).toHaveCSS('background-color', background)
+    }
+  }
+
   const [firstCard, secondCard] = [page.locator('.compare-building').filter({ hasText: '1 First Street' }), page.locator('.compare-building').filter({ hasText: '2 Second Street' })]
   for (const [card, grade] of [[firstCard, 'F'], [secondCard, 'A']] as const) {
     await expect(card.locator('div', { hasText: 'Shortlist grade' }).getByRole('img', { name: 'Grade ' + grade })).toBeVisible()

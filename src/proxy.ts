@@ -1,3 +1,3 @@
 import {authCookieOptions} from '@/lib/db';import {createServerClient} from '@supabase/ssr';import {NextResponse,type NextRequest} from 'next/server';
 export async function proxy(req:NextRequest){let response=NextResponse.next({request:req});if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)return response;const db=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{cookieOptions:authCookieOptions,cookies:{getAll:()=>req.cookies.getAll(),setAll:items=>{items.forEach(({name,value})=>req.cookies.set(name,value));response=NextResponse.next({request:req});items.forEach(({name,value,options})=>response.cookies.set(name,value,options));}}});await db.auth.getUser();return response;}
-export const config={matcher:['/lease-checker/:path*','/api/leases/:path*']};
+export const config={matcher:['/lease-checker/:path*','/api/leases/:path*','/api/ai/shortlist']};
