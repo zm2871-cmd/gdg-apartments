@@ -1,4 +1,4 @@
-You are implementing AptSignal, a production-oriented NYC apartment research platform, in this repository.
+You are implementing NYC Insight, a production-oriented NYC apartment research platform, in this repository.
 
 Read the complete file `CODEX_MASTER_PROMPT.md` and use `homepage_visual_reference.png` as a visual design reference. Treat the master prompt as the binding project specification. Implement a real, runnable full-stack Next.js application, not a mockup, static page, partial scaffold, or a rewritten project plan.
 

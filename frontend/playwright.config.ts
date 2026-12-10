@@ -24,7 +24,7 @@ export default defineConfig({
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 4180 --strictPort',
       url: authURL,
-      env: { ...publicEnvironment, VITE_SUPABASE_URL: 'https://auth.hearthstone.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
+      env: { ...publicEnvironment, VITE_SUPABASE_URL: 'https://auth.nyc-insight.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
     },
   ],
 })

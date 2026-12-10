@@ -1,10 +1,10 @@
-# Hearthstone Hub frontend
+# NYC Insight frontend
 
-Hearthstone Hub helps NYC renters review building records and compare apartments. This directory is a standalone React, TypeScript, and Vite application with its own npm lockfile. It starts with fictional data and runs without a backend, external map service, or authentication credentials.
+NYC Insight helps NYC renters review building records and compare apartments. This directory is a standalone React, TypeScript, and Vite application with its own npm lockfile. It starts with fictional data and runs without a backend, external map service, or authentication credentials.
 
 ## Run locally
 
-Use Node.js 22.13 or later. This package lives in `frontend/` directly inside the Git repository root. In this checkout the project root is `GDG/gdg-apartments/`; `GDG/` is an outer wrapper repository.
+Use Node.js 22.13 or later. This package lives in `frontend/` directly inside the Git repository root. Run backend commands from the repository root.
 
 From the project root, run the following commands.
 
@@ -31,7 +31,7 @@ The production bundle is in `dist/`. Serve the assets directly and route fronten
 
 ## Embedded deployment
 
-The root `npm run dev` builds the embedded frontend when its generated assets are missing. Use `npm run build:frontend` from the root to refresh them after frontend changes. The root production build installs the frontend from its lockfile and builds it in API mode under `public/hearthstone/`. The generated files are ignored by Git.
+The root `npm run dev` builds the embedded frontend when its generated assets are missing. Use `npm run build:frontend` from the root to refresh them after frontend changes. The root production build installs the frontend from its lockfile and builds it in API mode under `public/nyc-insight/`. The generated files are ignored by Git.
 
 Next.js continues to serve the API, lease checker, legacy demo report links, and existing comparison links with an `ids` query. The current frontend handles address search, live reports, saved properties, account settings, and the default comparison route.
 
@@ -44,7 +44,7 @@ Copy `.env.example` to `.env.local` to customize the defaults. Every `VITE_` val
 | `VITE_DATA_PROVIDER` | `mock` by default. Set to `api` to use the existing backend. |
 | `VITE_API_BASE_URL` | Required in API mode. Include the backend’s API prefix, for example `/api` for a same-origin deployment. |
 | `VITE_MAP_STYLE_URL` | Optional public, CORS-enabled MapLibre style for Map and property reports. Defaults to OpenFreeMap Positron. |
-| `HEARTHSTONE_DEV_API_TARGET` | Optional backend origin for the Vite development proxy, for example `http://localhost:3000`. The proxy forwards `/api` and the legacy email callback. Vite handles the browser callback when `flow=browser` is present. |
+| `NYC_INSIGHT_DEV_API_TARGET` | Optional backend origin for the Vite development proxy, for example `http://localhost:3000`. The proxy forwards `/api` and the legacy email callback. Vite handles the browser callback when `flow=browser` is present. |
 | `VITE_SUPABASE_URL` | Public URL of the Supabase project shared with the backend. |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser-safe publishable API key from that project. |
 | `VITE_SUPABASE_ANON_KEY` | Optional legacy public anon-key fallback. |
@@ -63,7 +63,7 @@ Copy `.env.example` to `.env.local` to customize the defaults. Every `VITE_` val
 
 ## Connect the existing backend
 
-1. Start the existing backend separately. In local development set `VITE_DATA_PROVIDER=api`, `VITE_API_BASE_URL=/api`, and `HEARTHSTONE_DEV_API_TARGET=http://localhost:3000` in the frontend. Restart Vite when configuration changes.
+1. Start the existing backend separately. In local development set `VITE_DATA_PROVIDER=api`, `VITE_API_BASE_URL=/api`, and `NYC_INSIGHT_DEV_API_TARGET=http://localhost:3000` in the frontend. Restart Vite when configuration changes.
 2. In the embedded deployment, Next.js serves the frontend and API on the same origin. For Vite hosted separately, proxy `/api/*` to Next.js and serve `/auth/callback?flow=browser` through the frontend's history fallback. Proxy the unmarked callback too if using legacy cookie sign-in.
 3. Private account and saved-apartment requests use the current Supabase bearer token and omit cookies. The backend verifies the token against the same Supabase project and uses it for owner-scoped database access. API mode uses the existing email-link and cookie flow when browser Supabase settings are absent.
 4. Optionally set `VITE_MAP_STYLE_URL` to a compatible MapLibre style with public access and provider attribution.

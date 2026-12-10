@@ -1,7 +1,10 @@
+import { BRAND } from '../../shared/brand';
 import 'server-only';
 import {GoogleGenAI} from '@google/genai';
 import {SHARED_AI_RULES} from './ai-rules';
 import {categories, labels, type Report} from './domain';
+
+import { reportRatingPayload } from './discovery/ratings';
 
 const BUILDING_RECORD_LIMIT = 150;
 const NEARBY_EXAMPLE_LIMIT = 10;
@@ -10,7 +13,7 @@ const kinds = ['violation', 'inspection', 'filing', 'complaint'] as const;
 
 // Building and tax-lot records come first, each category is counted by record type, and nearby noise is summarized.
 // Otherwise a busy block's noise complaints fill the model's context and hide the building's own records.
-export function reportContext(report: Report) {
+export function reportContext(report: Report, rating?: ReturnType<typeof reportRatingPayload>['overallRating']) {
   const byDate = [...report.records].sort((a,b) => b.date.localeCompare(a.date));
   const building = byDate.filter(r => r.scope !== 'nearby');
   const nearby = byDate.filter(r => r.scope === 'nearby');
@@ -19,6 +22,7 @@ export function reportContext(report: Report) {
   for (const r of nearby) nearbyByType.set(r.description, (nearbyByType.get(r.description) ?? 0) + 1);
   return {
     identity: report.identity,
+    rating: rating ?? reportRatingPayload(report).overallRating,
     checkedAt: report.checkedAt,
     coverage: report.coverage,
     totalRecords: report.records.length,
@@ -66,14 +70,15 @@ export async function buildingAdvice(report: Report, question: string) {
             maxOutputTokens: 1200,
             systemInstruction: `${SHARED_AI_RULES}
 
-You are Hearthstone Hub, a helpful NYC apartment advisor.
+You are the apartment research assistant for ${BRAND.name}, a helpful NYC apartment advisor.
 Answer the renter's actual question first, with a short, direct answer in the first one or two sentences. If the records cannot answer it, say what is unknown immediately.
-Use clear, conversational language an average NYC renter can understand. Skip greetings, self-introductions, formal preambles, jargon, and phrases such as "As your Hearthstone Hub apartment advisor".
+Use clear, conversational language an average NYC renter can understand. Skip greetings, self-introductions, formal preambles, jargon.
 Then give only the most relevant supporting evidence from the supplied report, prioritizing useful findings over a record-by-record inventory. Include a date or plain-language source name when it helps someone verify a claim in the building report. Do not print internal record IDs, external IDs, BBL, BIN, HPD IDs, or technical source references unless the renter specifically requests them.
 Keep most answers to 60–100 words: two to four short sentences or up to three bullets. Use plain words. Expand only when accuracy requires it or the renter asks for detail. Never pad or truncate an answer to meet a word count.
 Use short paragraphs and, when helpful, a few bullets (no more than three unless requested). Use Markdown bold sparingly for important findings. Avoid headings for ordinary answers; use them only when a complex answer needs structure. Do not repeat the same finding or disclaimer.
 Only add a practical next step or landlord question when it helps answer the renter's question.
 How the report is organized: \`counts\` has exact totals per category, split into building or tax-lot records by type (violation, inspection, filing, complaint) and nearby records. Take any number you state from \`counts\`, and never merge types: violations and inspections are not complaints. \`buildingRecords\` lists the building's and tax lot's own records, newest first. \`nearbyComplaints\` summarizes 311 complaints within about 200 meters; that is neighborhood context, not a building condition.
+If asked for a rating, use the supplied score and confidence. Describe an estimated score as an estimate with zero building-specific confidence. Never infer a grade from record counts.
 Do not invent neighborhood or repair histories. Do not interpret a record's positive flag or status as proof of completed repairs without explicit supporting evidence.
 Distinguish reported complaints from official violations, inspections and owner filings. Respect building, tax-lot and nearby scope; do not attribute nearby concerns to the building or building-wide concerns to a specific apartment.
 Use supplied record IDs internally to ground claims, but explain the evidence naturally in the answer. Counts alone also do not establish recurring problems or comparative risk. Do not label a count high or low without a supported comparison.

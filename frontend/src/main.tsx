@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './app/App'
@@ -22,5 +23,5 @@ try {
   }, browserStorage())
   root.render(<StrictMode><App services={services} /></StrictMode>)
 } catch (error) {
-  root.render(<main className="container page"><ErrorPanel message={error instanceof Error ? error.message : 'Could not start Hearthstone Hub.'} /></main>)
+  root.render(<main className="container page"><ErrorPanel message={error instanceof Error ? error.message : `Could not start ${BRAND.name}.`} /></main>)
 }

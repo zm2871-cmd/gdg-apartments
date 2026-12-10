@@ -6,8 +6,9 @@ export function safeDestination(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') ||
       /[\\\u0000-\u0020\u007f]/.test(value) || /%0[ad]/i.test(value)) return '/'
   try {
-    const url = new URL(value, 'https://hearthstone.invalid')
-    if (url.origin !== 'https://hearthstone.invalid') return '/'
+    const origin = 'https://nyc-insight.invalid'
+    const url = new URL(value, origin)
+    if (url.origin !== origin) return '/'
     if (url.hash && !(url.pathname === '/discover' && url.hash === '#preferences')) return '/'
     if (!publicPaths.has(url.pathname) && !/^\/building\/[A-Za-z0-9_-]+$/.test(url.pathname)) return '/'
     return url.pathname + url.search + url.hash

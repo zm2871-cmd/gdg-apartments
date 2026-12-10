@@ -17,7 +17,7 @@ type Results = {
 const EMPTY_RESULTS: Results = { candidates: {}, areas: {}, phase: 'idle', errors: [] }
 const CACHE_LIMIT = 8
 const CACHE_MS = 5 * 60_000
-const resultKey = 'hearthstone:v1:last-discovery:'
+const resultKey = 'nyc-insight:v2:last-discovery:'
 const memoryResults = new Map<string, { results: Results; at: number }>()
 
 function initialResults(key: string, mock: boolean): Results {
@@ -36,11 +36,7 @@ function initialResults(key: string, mock: boolean): Results {
   } catch { return EMPTY_RESULTS }
 }
 
-export function recentDiscoveryEvidence(reportId: string, mock: boolean) {
-  const result = initialResults(resultKey + (mock ? 'mock' : 'api'), mock)
-  return Object.values(result.candidates).find(candidate =>
-    candidate.reportId === reportId || candidate.id === reportId)?.evidence
-}
+
 
 export function useDiscovery(client: ApiClient | null) {
   const key = resultKey + (client ? 'api' : 'mock')

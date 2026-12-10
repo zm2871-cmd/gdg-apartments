@@ -106,7 +106,7 @@ export function AddressSearch({ initial = '', label = 'NYC address', button = 'S
       <input ref={input} aria-label={label} role="combobox" aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? id + '-suggestions' : undefined}
         aria-activedescendant={expanded && suggestions[active] ? id + '-option-' + active : undefined}
-        autoComplete="off" maxLength={120} placeholder={placeholder ?? (compact ? 'Search another NYC address' : 'Search an NYC address...')}
+        autoComplete="off" maxLength={120} placeholder={placeholder}
         value={query} onFocus={() => setOpen(true)} onKeyDown={handleKey}
         onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true); setError('') }} />
       <button className="button primary" disabled={choosing} aria-busy={choosing} type="submit" aria-label={button}>

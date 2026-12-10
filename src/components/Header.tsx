@@ -1,4 +1,5 @@
 'use client'
+import { BRAND } from '../../shared/brand';
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
@@ -9,7 +10,7 @@ export default function Header() {
   const toggle = useRef<HTMLButtonElement>(null)
 
   return <header className="header"><div className="nav-shell">
-    <Link className="brand" href="/"><Building2 size={25} aria-hidden="true" />Hearthstone Hub</Link>
+    <Link className="brand" href="/"><Building2 size={25} aria-hidden="true" />{BRAND.name}</Link>
     <button ref={toggle} className="mobile-toggle" type="button" aria-label={open ? 'Close navigation' : 'Open navigation'}
       aria-expanded={open} aria-controls="legacy-navigation" onClick={() => setOpen(value => !value)}>
       {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}

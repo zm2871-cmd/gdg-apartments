@@ -20,15 +20,15 @@ export function GradeRows({ grades, issues, checkedAt, selected: controlled, onS
   const selected = controlled === undefined ? own : controlled
   const setSelected = onSelect ?? setOwn
   const id = useId()
-  if (!grades.length) return <p className="muted">No grades available.</p>
+  if (!grades.length) return <p className="muted">No category records available.</p>
   // Without a letter grade, show what the records say instead of a blank badge.
   const facts = (grade: Grade) => {
     const records = issues.filter(issue => issue.category === grade.category)
     return grade.letter === null && records.length ? recordFacts(records, checkedAt ?? '') : null
   }
-  const anyFacts = grades.some(grade => facts(grade))
-  return <>{anyFacts && <p className="grade-note">Letter grades need a citywide comparison, so these show record counts.
-    {' '}<Link to="/compare">Compare buildings</Link> to see how they rank.</p>}
+  const hasUngradedCategory = grades.some(grade => grade.letter === null)
+  return <>{hasUngradedCategory && <p className="grade-note">Categories show the records returned by each source.
+    {' '}<Link to="/compare">Compare buildings</Link>.</p>}
   <div className="grade-list">
     {grades.map(grade => {
       const Icon = categoryIcons[grade.category]

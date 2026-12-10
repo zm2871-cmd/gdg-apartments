@@ -337,13 +337,21 @@
 .imagery-placeholder { min-height: 170px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; color: #524d4a; border: 1px solid var(--border); border-radius: 9px; font-size: .87rem; }
 .street-view-frame { display: block; width: 100%; height: clamp(210px, 28vw, 270px); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .overall-rating { display: grid; gap: var(--space-3); }
-.overall-rating-heading, .overall-rating-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .overall-rating h2 { font-size: 1.07rem; }
-.overall-rating .muted, .overall-rating-metrics, .overall-rating-categories { font-size: .83rem; }
+.overall-rating-metrics { display: grid; gap: var(--space-1); font-size: .83rem; }
+.overall-rating-metrics p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); }
 .overall-rating-metrics strong { font-size: 1.85rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.overall-rating-metrics span, .overall-rating-categories dt { color: var(--muted); }
-.overall-rating-categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); padding-block-start: var(--space-3); border-top: 1px solid var(--border); }
-.overall-rating-categories dd { margin: var(--space-1) 0 0; font-weight: 650; }
+.overall-rating-metrics p:last-child { color: var(--muted); }
+.overall-rating details summary, .showcase-data details summary { cursor: pointer; }
+.overall-rating-evidence { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.overall-rating-evidence > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.overall-rating-evidence dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+@media (min-width: 760px) {
+  .overall-rating { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
+  .overall-rating > :not(details) { grid-column: 1; }
+  .overall-rating > details { grid-column: 2; grid-row: 1 / span 3; }
+}
+.showcase-data .overall-rating-metrics { margin-block: var(--space-2); }
 /* Room under the page so the floating assistant button never covers the last content */
 main:has(.assistant-launcher) { padding-bottom: 88px; }
 .assistant-launcher { position: fixed; right: 24px; bottom: 24px; z-index: 25; box-shadow: 0 6px 24px rgb(29 28 27 / 20%); }

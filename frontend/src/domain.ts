@@ -1,4 +1,4 @@
-import type { DiscoveryCategory } from '../../shared/discovery'
+import type { DiscoveryCategory, DiscoveryEvidence, DiscoveryPreferences } from '../../shared/discovery'
 
 export const categories = ['maintenance', 'heat', 'pests', 'bedbugs', 'noise'] as const
 export type GradeCategory = typeof categories[number]
@@ -100,6 +100,7 @@ export type BuildingReport = {
   summary: string | null
   grades: Grade[]
   overall: Letter | null
+  discoveryEvidence?: DiscoveryEvidence
   overallRating?: {
     score: number
     confidence: number
@@ -181,4 +182,5 @@ export type ShortlistAdviceInput = {
   comparison: BuildingComparison
   preferences?: RatingPreferences
   situation?: string
+  ratingPriorities?: DiscoveryPreferences
 }

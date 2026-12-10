@@ -117,3 +117,19 @@ it('returns a shared-budget limit without resending the request', async () => {
   await expect(provider.explainShortlist(input())).rejects.toMatchObject({status: 429, retryAfter: '120'});
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it('sends building-rating priorities and validates against the shared rating order', async () => {
+  const request = input()
+  request.ratingPriorities = { mode: 'personal', weights: { safety: 5 } }
+  request.comparison.reports.forEach((report, index) => {
+    report.discoveryEvidence = { warnings: [], categories: { safety: {
+      score: index ? 70 : 90, confidence: .75, coverage: 1, checkedAt, sources: ['HPD'],
+    } } }
+  })
+  const reply = response(true)
+  reply.rankedIds.reverse()
+  reply.buildings.reverse()
+  const { provider, fetcher } = setup(reply)
+  expect((await provider.explainShortlist(request)).rankedIds).toEqual(ids)
+  expect(JSON.parse(fetcher.mock.calls[0][1]!.body as string)).toEqual({ ids, ratingPriorities: request.ratingPriorities })
+})

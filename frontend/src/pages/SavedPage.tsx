@@ -32,7 +32,7 @@ export default function SavedPage() {
 
   return <div className="container page">
     <div className="page-heading"><p className="eyebrow"><Bookmark size={15} /> Your shortlist</p>
-      <h1>Saved properties</h1><p>{housing.mode === 'mock' ? 'Revisit sample buildings saved in this browser.' : 'Revisit buildings saved to your account.'}</p></div>
+      <h1>Saved properties</h1>{housing.mode === 'mock' && <p>Sample buildings are saved in this browser.</p>}</div>
     {housing.mode === 'api' && !user && !loading ? <EmptyState title="Keep track of your shortlist"
       action={<div className="action-row"><Link className="button primary" to="/signup?next=%2Fsaved">Sign up</Link>
         <Link className="button secondary" to="/login?next=%2Fsaved">Log in</Link></div>}>

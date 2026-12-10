@@ -16,7 +16,7 @@ export function normalize(source:Source,r:Record<string,unknown>,identity:Identi
 // Nearby noise is high-volume in dense areas, so it gets a larger budget than per-building sources.
 const limits:Partial<Record<Source,number>>={noise:2000};
 export interface DataSourceAdapter {sourceId:Source;fetchForBuilding(identity:Identity,signal?:AbortSignal):Promise<{records:Evidence[];coverage:Coverage}>;normalize(raw:Record<string,unknown>,identity:Identity):Evidence|null;}
-export function adapter(source:Source):DataSourceAdapter{return {sourceId:source,normalize:(r,i)=>normalize(source,r,i),async fetchForBuilding(identity,signal){const checkedAt=new Date().toISOString();const coverage:Coverage={source:sourceNames[source],status:'unmatched',checkedAt,count:0};const since=new Date();since.setUTCFullYear(since.getUTCFullYear()-3);const from=literal(since.toISOString().slice(0,19));let where='';let order=':id';
+export function adapter(source:Source):DataSourceAdapter{return {sourceId:source,normalize:(r,i)=>normalize(source,r,i),async fetchForBuilding(identity,signal){const checkedAt=new Date().toISOString();const coverage:Coverage={source:sourceNames[source],status:'unmatched',checkedAt,count:0};const since=new Date(checkedAt);since.setUTCFullYear(since.getUTCFullYear()-3);coverage.periodStart=since.toISOString();const from=literal(coverage.periodStart.slice(0,19));let where='';let order=':id';
  if(source==='violations'){where=identity.hpd?`buildingid='${numeric(identity.hpd)}'`:identity.bbl?`bbl='${numeric(identity.bbl)}'`:'';if(where)where+=` AND inspectiondate >= ${from}`;order='inspectiondate DESC, violationid DESC';}
  if(source==='bedbugs'){where=identity.hpd?`building_id='${numeric(identity.hpd)}'`:identity.bbl?`bbl='${numeric(identity.bbl)}'`:'';if(where)where+=` AND filing_date >= ${from}`;order='filing_date DESC';}
  if(source==='rodents'&&identity.bbl){where=`bbl='${numeric(identity.bbl)}' AND inspection_date >= ${from}`;order='inspection_date DESC';}
@@ -27,7 +27,8 @@ export function adapter(source:Source):DataSourceAdapter{return {sourceId:source
  const limit=limits[source]??600;try {
  // One request for limit+1 rows: the extra row only signals truncation, replacing up to 4 sequential page requests.
  const rows=await soda(source,where,limit+1,order,signal);const exhausted=rows.length<=limit;let records=rows.slice(0,limit).map(r=>normalize(source,r,identity)).filter((r):r is Evidence=>r!==null);
+ const droppedRows=records.length<Math.min(limit,rows.length);
  if(source==='bedbugs'){const periods=new Set<string>();records=records.filter(r=>{const key=r.description.split('during ')[1];if(periods.has(key))return false;periods.add(key);return true;});}
- return {records,coverage:{...coverage,status:exhausted?'ok':'truncated',count:records.length,message:exhausted?undefined:`Limited to ${limit} recent matching records; counts are incomplete.`}};
+ return {records,coverage:{...coverage,status:exhausted&&!droppedRows?'ok':'truncated',count:records.length,message:droppedRows?'Some returned rows could not be validated.':exhausted?undefined:`Limited to ${limit} recent matching records; counts are incomplete.`}};
  }catch{return {records:[],coverage:{...coverage,status:'error',message:'Official source unavailable. No substitute data shown.'}};}}};}
 export const adapters=(['violations','bedbugs','rodents','requests','noise'] as const).map(adapter);

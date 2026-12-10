@@ -18,7 +18,7 @@ const coordinateFeatures = (rated: RatedCandidate[]): FeatureCollection<Point> =
   type: 'FeatureCollection',
   features: rated.map(({ candidate, rating }) => ({
     type: 'Feature', geometry: { type: 'Point', coordinates: [candidate.lng, candidate.lat] },
-    properties: { id: candidate.id, color: gradeColor[rating.grade] },
+    properties: { id: candidate.id, color: gradeColor[rating.estimated ? 'N/A' : rating.grade] },
   })),
 })
 type RatedArea = { area: DiscoveryArea; grade: DiscoveryGrade }
@@ -34,7 +34,7 @@ function annotations(bounds?: Bounds, pin?: Coordinates, selected?: RatedCandida
   if (pin) features.push({ type: 'Feature', properties: { kind: 'address' }, geometry: { type: 'Point', coordinates: [pin.lng, pin.lat] } })
   if (selected) {
     const { candidate, rating } = selected
-    features.push({ type: 'Feature', properties: { kind: 'selection', id: candidate.id, color: gradeColor[rating.grade] },
+    features.push({ type: 'Feature', properties: { kind: 'selection', id: candidate.id, color: gradeColor[rating.estimated ? 'N/A' : rating.grade] },
       geometry: { type: 'Point', coordinates: [candidate.lng, candidate.lat] } })
   }
   return { type: 'FeatureCollection', features }

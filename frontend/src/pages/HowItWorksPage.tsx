@@ -16,7 +16,7 @@ export default function HowItWorksPage() {
   const { housing } = useWorkspace()
   return <div className="container page narrow-page info-page">
     <div className="page-heading"><p className="eyebrow"><ClipboardList size={15} /> Sources and methodology</p><h1>How it works</h1>
-      <p>Review records and data gaps.</p></div>
+      </div>
     <section className="panel">
       <h2>What we look at</h2>
       <ul className="info-categories">{categories.map((category, index) => {
@@ -25,8 +25,8 @@ export default function HowItWorksPage() {
       })}</ul>
     </section>
     <section className="panel"><h2>How to read the grades</h2>
-      <p>Higher grades mean fewer recorded issues among comparable buildings. Grades are unavailable when data is insufficient.</p>
-      <p>Set priorities to weight comparable categories.</p>
+      <p>Building ratings use the categories with usable evidence. The rating is estimated when none of the weighted categories has building evidence.</p>
+      <p>Confidence shows the strength of the evidence separately. Estimates have 0% building-specific confidence. The default estimate is 75/100 when cached comparables are unavailable.</p>
       {housing.mode === 'mock' && <p>Sample grades use fictional records.</p>}
     </section>
     <section className="panel"><h2>Data limits</h2>

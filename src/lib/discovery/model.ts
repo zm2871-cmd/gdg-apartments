@@ -24,14 +24,20 @@ const score = z.object({
   confidence: z.number().min(0).max(1),
   checkedAt: z.iso.datetime(), sources: z.array(z.string().max(120)).max(16),
 });
-export const compactScore = z.object({
+const observedScores = z.object({
   categories: z.partialRecord(z.enum(DISCOVERY_CATEGORIES), score),
   subratings: z.partialRecord(z.enum(subratingKeys), score).optional(),
+});
+export const compactScore = observedScores.extend({
   warnings: z.array(z.object({
     id: z.string().max(200), description: z.string().max(600), source: z.string().max(120),
     date: z.string().max(80), url: z.string().max(512).optional(),
   })).max(10),
   criticalStatus: z.enum(['clear', 'unknown']).optional(),
+  inapplicable: z.array(z.enum([...DISCOVERY_CATEGORIES, ...subratingKeys])).optional(),
+});
+export const discoveryEvidenceSchema = compactScore.extend({
+  comparables: z.array(observedScores.extend({ scope: z.enum(['local', 'borough', 'city']) })).max(3).optional(),
 });
 
 export const preferencesSchema = z.object({

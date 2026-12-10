@@ -80,8 +80,8 @@ export default function MapPage() {
   const areas = useMemo(() => result.areas.map(area => ({
     area, rating: rateDiscovery(areaDiscoveryEvidence(area.stats), preferences),
   })).filter(({ rating }) => rating.confidence >= minimumConfidence &&
-    (minimumGrade === 0 || (rating.score !== null && rating.score >= minimumGrade)))
-    .map(({ area, rating }) => ({ area, grade: rating.grade })),
+    (!minimumGrade || (!rating.estimated && rating.score >= minimumGrade)))
+    .map(({ area, rating }) => ({ area, grade: rating.estimated ? 'N/A' as const : rating.grade })),
   [result.areas, preferences, minimumConfidence, minimumGrade])
   const active = candidates.find(row => row.candidate.id === selected)
   const activeArea = areas.find(row => row.area.id === selectedArea)
@@ -251,7 +251,7 @@ export default function MapPage() {
         <div className="map-legend">
           <ul aria-label="Map legend">
             <li><span className="legend-dot rated" />Rated</li>
-            <li><span className="legend-dot unrated" />Unrated</li>
+            <li><span className="legend-dot unrated" />Estimated building rating</li>
             <li><span className="legend-dot selected" />Selected</li>
             <li><span className="legend-dot cluster" />Cluster</li>
             {customBounds && <li><span className="legend-boundary" />Boundary</li>}
@@ -278,11 +278,11 @@ export default function MapPage() {
               onSelect={selectProperty} selected={isSelected} expanded={isSelected && !sheet} actions={reportActions} /></li>
           })}</ul>}
           {result.limited && <p className="muted map-limit">Results are limited in wide areas. Zoom in to find more buildings.</p>}
-          {activeArea && <p className="map-limit" role="status">{activeArea.area.label} · {activeArea.grade === 'N/A' ? 'Unrated' : 'Grade ' + activeArea.grade}</p>}
+          {activeArea && <p className="map-limit" role="status">{activeArea.area.label} · {activeArea.grade === 'N/A' ? 'No observed area rating' : 'Grade ' + activeArea.grade}</p>}
           {areas.length > 0 && <details className="panel discovery-area-list"><summary>Area ratings</summary><ul>
             {areas.map(row => <li key={row.area.id}>
               <button type="button" className="text-link" onClick={() => selectArea(row.area.id)}>{row.area.label}</button>
-              <span>{row.grade === 'N/A' ? 'Unrated' : row.grade} · {row.area.stats.eligible} candidates</span></li>)}</ul></details>}
+              <span>{row.grade === 'N/A' ? 'No observed area rating' : row.grade} · {row.area.stats.eligible} candidates</span></li>)}</ul></details>}
           <Link className="text-link mobile-discover" to={discoverLink}>Discover in this area <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
       </section>

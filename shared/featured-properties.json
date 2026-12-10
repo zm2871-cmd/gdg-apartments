@@ -15,7 +15,7 @@
     },
     "neighborhood": "Long Island City",
     "address": "4610 CENTER BOULEVARD",
-    "checkedAt": "2026-12-04T21:35:51.504Z",
+    "checkedAt": "2026-12-10T23:32:48.811Z",
     "footprint": {
       "outlines": [
         [
@@ -235,44 +235,44 @@
         "status": "ok"
       }
     ],
+    "scoringVersion": "nyc-insight-v2",
     "evidence": {
       "categories": {
         "maintenance": {
-          "score": 97.66538850216251,
-          "confidence": 0.9166666666666666,
-          "coverage": 0.5,
-          "checkedAt": "2026-12-04T21:35:42.933Z",
+          "score": 98.845941378,
+          "confidence": 0.6249993444365197,
+          "coverage": 1,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
           "sources": [
             "HPD violations",
             "NYC 311 requests"
           ]
         },
         "health": {
-          "score": 99.93669450355964,
-          "confidence": 0.49000000000000005,
-          "coverage": 0.5,
-          "checkedAt": "2026-12-04T21:35:42.933Z",
+          "score": 99.9687105752,
+          "confidence": 0.5499994231041374,
+          "coverage": 0.875,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
           "sources": [
-            "DOHMH rodent inspections",
             "HPD bedbug filings",
             "HPD violations",
             "NYC 311 requests"
           ]
         },
         "safety": {
-          "score": 96.54295199624586,
-          "confidence": 1,
+          "score": 96.5819595712,
+          "confidence": 0.9999989510984316,
           "coverage": 1,
-          "checkedAt": "2026-12-04T21:35:42.933Z",
+          "checkedAt": "2026-12-10T23:32:25.277Z",
           "sources": [
             "HPD violations"
           ]
         },
         "noise": {
-          "score": 54.178865355538065,
-          "confidence": 0.25,
+          "score": 53.8445840852,
+          "confidence": 0.2499997378748895,
           "coverage": 1,
-          "checkedAt": "2026-12-04T21:35:42.936Z",
+          "checkedAt": "2026-12-10T23:32:25.286Z",
           "sources": [
             "NYC 311 nearby noise"
           ]
@@ -280,43 +280,62 @@
       },
       "subratings": {
         "repairs": {
-          "score": 97.66538850216251,
-          "checkedAt": "2026-12-04T21:35:42.933Z",
+          "score": 97.691882756027,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
           "sources": [
             "HPD violations",
             "NYC 311 requests"
           ],
-          "confidence": 0.9166666666666666,
+          "confidence": 0.6249993444365197,
           "coverage": 1
         },
-        "hazards": {
-          "score": 96.54295199624586,
-          "checkedAt": "2026-12-04T21:35:42.933Z",
+        "heat": {
+          "score": 100,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
           "sources": [
-            "HPD violations"
+            "HPD violations",
+            "NYC 311 requests"
           ],
-          "confidence": 1,
+          "confidence": 0.6249993444365197,
+          "coverage": 1
+        },
+        "sanitation": {
+          "score": 100,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
+          "sources": [
+            "HPD violations",
+            "NYC 311 requests"
+          ],
+          "confidence": 0.6249993444365197,
           "coverage": 1
         },
         "pests": {
-          "score": 99.93669450355964,
-          "checkedAt": "2026-12-04T21:35:42.933Z",
+          "score": 99.93742115043615,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
           "sources": [
             "HPD violations",
             "NYC 311 requests",
-            "DOHMH rodent inspections",
             "HPD bedbug filings"
           ],
-          "confidence": 0.49000000000000005,
+          "confidence": 0.474999501771755,
+          "coverage": 0.75
+        },
+        "hazards": {
+          "score": 96.58195957117314,
+          "checkedAt": "2026-12-10T23:32:25.277Z",
+          "sources": [
+            "HPD violations"
+          ],
+          "confidence": 0.9999989510984316,
           "coverage": 1
         },
         "nearbyNoise": {
-          "score": 54.178865355538065,
-          "checkedAt": "2026-12-04T21:35:42.936Z",
+          "score": 53.8445840852008,
+          "checkedAt": "2026-12-10T23:32:25.286Z",
           "sources": [
             "NYC 311 nearby noise"
           ],
-          "confidence": 0.25,
+          "confidence": 0.2499997378748895,
           "coverage": 1
         }
       },
@@ -340,7 +359,7 @@
     },
     "neighborhood": "Williamsburg",
     "address": "175 KENT AVENUE",
-    "checkedAt": "2026-12-04T21:36:18.931Z",
+    "checkedAt": "2026-12-10T23:33:06.289Z",
     "footprint": {
       "outlines": [
         [
@@ -474,23 +493,24 @@
         "status": "ok"
       }
     ],
+    "scoringVersion": "nyc-insight-v2",
     "evidence": {
       "categories": {
         "maintenance": {
-          "score": 99.5636070222912,
-          "confidence": 0.325,
+          "score": 99.5686067697,
+          "confidence": 0.6249996120770382,
           "coverage": 1,
-          "checkedAt": "2026-12-04T21:35:56.888Z",
+          "checkedAt": "2026-12-10T23:32:52.363Z",
           "sources": [
             "HPD violations",
             "NYC 311 requests"
           ]
         },
         "health": {
-          "score": 99.7654882611602,
-          "confidence": 0.46785714285714286,
+          "score": 99.6859245505,
+          "confidence": 0.6749995810432012,
           "coverage": 1,
-          "checkedAt": "2026-12-04T21:35:56.888Z",
+          "checkedAt": "2026-12-10T23:32:52.363Z",
           "sources": [
             "DOHMH rodent inspections",
             "HPD bedbug filings",
@@ -498,66 +518,84 @@
             "NYC 311 requests"
           ]
         },
-        "noise": {
-          "score": 36.566371695949776,
-          "confidence": 0.25,
+        "safety": {
+          "score": 100,
+          "confidence": 0.9999993793232612,
           "coverage": 1,
-          "checkedAt": "2026-12-04T21:35:56.893Z",
+          "checkedAt": "2026-12-10T23:32:52.363Z",
+          "sources": [
+            "HPD violations"
+          ]
+        },
+        "noise": {
+          "score": 36.157930323,
+          "confidence": 0.24999984485310012,
+          "coverage": 1,
+          "checkedAt": "2026-12-10T23:32:52.365Z",
           "sources": [
             "NYC 311 nearby noise"
           ]
         }
       },
       "subratings": {
+        "repairs": {
+          "score": 99.57643652953607,
+          "checkedAt": "2026-12-10T23:32:52.363Z",
+          "sources": [
+            "HPD violations",
+            "NYC 311 requests"
+          ],
+          "confidence": 0.6249996120770382,
+          "coverage": 1
+        },
+        "heat": {
+          "score": 99.56077700990829,
+          "checkedAt": "2026-12-10T23:32:52.363Z",
+          "sources": [
+            "HPD violations",
+            "NYC 311 requests"
+          ],
+          "confidence": 0.6249996120770382,
+          "coverage": 1
+        },
+        "sanitation": {
+          "score": 99.9537277161817,
+          "checkedAt": "2026-12-10T23:32:52.363Z",
+          "sources": [
+            "HPD violations",
+            "NYC 311 requests"
+          ],
+          "confidence": 0.6249996120770382,
+          "coverage": 1
+        },
         "pests": {
-          "score": 99.57778614016564,
-          "checkedAt": "2026-12-04T21:35:56.888Z",
+          "score": 99.41812138473875,
+          "checkedAt": "2026-12-10T23:32:52.363Z",
           "sources": [
             "HPD violations",
             "NYC 311 requests",
             "DOHMH rodent inspections",
             "HPD bedbug filings"
           ],
-          "confidence": 0.6857142857142857,
+          "confidence": 0.7249995500093643,
+          "coverage": 1
+        },
+        "hazards": {
+          "score": 100,
+          "checkedAt": "2026-12-10T23:32:52.363Z",
+          "sources": [
+            "HPD violations"
+          ],
+          "confidence": 0.9999993793232612,
           "coverage": 1
         },
         "nearbyNoise": {
-          "score": 36.566371695949776,
-          "checkedAt": "2026-12-04T21:35:56.893Z",
+          "score": 36.157930323038194,
+          "checkedAt": "2026-12-10T23:32:52.365Z",
           "sources": [
             "NYC 311 nearby noise"
           ],
-          "confidence": 0.25,
-          "coverage": 1
-        },
-        "heat": {
-          "score": 99.55568671631971,
-          "checkedAt": "2026-12-04T21:35:56.888Z",
-          "sources": [
-            "HPD violations",
-            "NYC 311 requests"
-          ],
-          "confidence": 0.25,
-          "coverage": 1
-        },
-        "repairs": {
-          "score": 99.57152732826268,
-          "checkedAt": "2026-12-04T21:35:56.888Z",
-          "sources": [
-            "HPD violations",
-            "NYC 311 requests"
-          ],
-          "confidence": 0.4,
-          "coverage": 1
-        },
-        "sanitation": {
-          "score": 99.95319038215476,
-          "checkedAt": "2026-12-04T21:35:56.888Z",
-          "sources": [
-            "HPD violations",
-            "NYC 311 requests"
-          ],
-          "confidence": 0.25,
+          "confidence": 0.24999984485310012,
           "coverage": 1
         }
       },
@@ -578,7 +616,7 @@
     },
     "neighborhood": "Lower East Side",
     "address": "350 GRAND STREET",
-    "checkedAt": "2026-12-04T21:36:44.130Z",
+    "checkedAt": "2026-12-10T23:33:42.359Z",
     "footprint": {
       "outlines": [
         [
@@ -670,9 +708,30 @@
         "status": "truncated"
       }
     ],
+    "scoringVersion": "nyc-insight-v2",
     "evidence": {
-      "categories": {},
-      "subratings": {},
+      "categories": {
+        "noise": {
+          "score": 7.28981817,
+          "confidence": 0.09374993102710082,
+          "coverage": 0.5,
+          "checkedAt": "2026-12-10T23:33:25.852Z",
+          "sources": [
+            "NYC 311 nearby noise"
+          ]
+        }
+      },
+      "subratings": {
+        "nearbyNoise": {
+          "score": 7.289818169952768,
+          "checkedAt": "2026-12-10T23:33:25.852Z",
+          "sources": [
+            "NYC 311 nearby noise"
+          ],
+          "confidence": 0.09374993102710082,
+          "coverage": 0.5
+        }
+      },
       "warnings": [],
       "criticalStatus": "unknown"
     }

@@ -22,12 +22,12 @@ export function DiscoveryProgress({ areas, progress, phase, preferences, evaluat
   return <section className="discovery-live" aria-labelledby="discovery-live-title">
     <div className="discovery-live-head"><div><h2 id="discovery-live-title">{phase === 'running' ? 'Searching NYC buildings' : phase === 'cancelled' ? 'Search canceled' : phase === 'done' ? 'Search finished' : 'Search interrupted'}</h2>
       <p role="status">{evaluatedCount || progress || phase !== 'running'
-        ? `${evaluatedCount} ${evaluatedCount === 1 ? 'building' : 'buildings'} evaluated · ${ratedCount} with a personalized rating`
+        ? `${evaluatedCount} ${evaluatedCount === 1 ? 'building' : 'buildings'} evaluated · ${ratedCount} with an evidence-based rating`
         : 'Looking for buildings in your chosen area…'}</p></div>
       {phase === 'running' && <button type="button" className="button secondary small" onClick={onCancel}>Cancel search</button>}</div>
     {location.length > 0 && <div className="discovery-live-areas"><h3>{location.some(area => area.status === 'investigating') ? 'Areas being investigated' : 'Areas investigated'}</h3><ul>{location.map(area => {
       const rating = rateDiscovery(areaDiscoveryEvidence(area.stats), preferences)
-      return <li key={area.id}><span>{area.label}</span><strong>{rating.score === null
+      return <li key={area.id}><span>{area.label}</span><strong>{rating.estimated
         ? area.status === 'investigating' ? 'Investigating' : 'Rating unavailable' : `${Math.round(rating.score)}/100`}</strong></li>
     })}</ul></div>}
     {ratedCount > 0 && <p className="discovery-live-measures">Current results: {Math.round(averageCoverage * 100)}% average evidence coverage · {Math.round(averageConfidence * 100)}% average confidence.</p>}

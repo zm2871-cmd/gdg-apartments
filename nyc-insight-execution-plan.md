@@ -1,6 +1,6 @@
-# Hearthstone Hub — Execution Plan
+# NYC Insight — Execution Plan
 
-> Companion to `hearthstone-hub-spec.md`. This plan says **what to build, in what order, and why**.
+> This plan says **what to build, in what order, and why**.
 
 | | |
 |---|---|
@@ -207,7 +207,7 @@ graph TD
 - [ ] Guardrails in every prompt: data-only, no protected characteristics, state data gaps
 - [ ] `ai_analyses` cache keyed on input hash
 - [ ] Rate limiting on AI routes
-- [ ] "Ask Hearthstone" button + results panel on report and compare pages
+- [ ] "Ask the advisor" button + results panel on report and compare pages
 - [ ] Prompt test set: run each prompt against the fixture addresses and review outputs by hand
 
 **Done when:** advice is specific, cites the grades it's based on, never invents records, and the site still works if Gemini is down.

@@ -93,7 +93,7 @@ export function DiscoveryFilters({ minimumGrade, minimumConfidence, onChange }: 
   return <div className="discovery-field-grid">
     <label>Minimum grade
       <select value={minimumGrade} onChange={event => onChange(Number(event.target.value), minimumConfidence)}>
-        <option value="0">Include unrated properties</option><option value="90">A</option><option value="80">B</option>
+        <option value="0">Any grade</option><option value="90">A</option><option value="80">B</option>
         <option value="70">C</option><option value="60">D</option>
       </select>
     </label>

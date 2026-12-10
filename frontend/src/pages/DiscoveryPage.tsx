@@ -53,9 +53,10 @@ export default function DiscoveryPage() {
   const [invalidBudget, setInvalidBudget] = useState<string>()
   const loading = results.phase === 'running'
   const ranked = visibleCandidates(Object.values(results.candidates), preferences, settings.grade, settings.confidence)
-  const top = ranked.filter(row => row.rating.score !== null && row.eligibility === 'eligible').slice(0, 10)
-  const remaining = ranked.filter(row => row.rating.score === null || row.eligibility === 'unknown').slice(0, 10)
-  const rated = ranked.filter(row => row.rating.score !== null)
+  const top = ranked.filter(row => row.eligibility === 'eligible').slice(0, 10)
+  const featuredIds = new Set(top.map(row => row.candidate.id))
+  const remaining = ranked.filter(row => !featuredIds.has(row.candidate.id))
+  const rated = ranked.filter(row => !row.rating.estimated)
   const averageConfidence = rated.length ? rated.reduce((sum, row) => sum + row.rating.confidence, 0) / rated.length : 0
   const averageCoverage = rated.length ? rated.reduce((sum, row) => sum + row.rating.coverage, 0) / rated.length : 0
 
@@ -148,7 +149,7 @@ export default function DiscoveryPage() {
       onChange={(grade, confidence) => setSettings(previous => ({ ...previous, grade, confidence }))} /></DiscoveryControls>
     {results.synthetic && <p className="discovery-progress muted">These buildings and scores are fictional.</p>}
     <DiscoveryProgress areas={Object.values(results.areas)} progress={results.progress} phase={results.phase}
-      preferences={preferences} evaluatedCount={Object.keys(results.candidates).length} ratedCount={rated.length}
+      preferences={preferences} evaluatedCount={results.progress?.visited ?? 0} ratedCount={rated.length}
       averageConfidence={averageConfidence} averageCoverage={averageCoverage} onCancel={cancel} />
     {results.phase === 'error' && <ErrorPanel message={results.errors.at(-1) ?? 'Discovery stopped unexpectedly.'} retry={() => begin()} />}
     {results.phase !== 'error' && results.errors.map(error => <p key={error} className="discovery-progress muted">{error}</p>)}
@@ -156,10 +157,9 @@ export default function DiscoveryPage() {
       <span /><div><span /><span /><span /></div>
     </div>}
     {top.length > 0 && <section className="discovery-results-section"><div className="discovery-results-heading"><h2>{results.progress?.exact ? 'Top matches in your area' : 'Best matches found so far'}</h2>
-      <p>Building recommendations based on available evidence. Availability is shown separately.</p></div>
+      </div>
       <RankedPropertyList rows={top} synthetic={results.synthetic} /></section>}
-    {remaining.length > 0 && <section className="discovery-results-section"><h2>Buildings needing more evidence</h2>
-      <p className="muted">Available records are insufficient to verify a requirement or give these buildings a rating.</p>
+    {remaining.length > 0 && <section className="discovery-results-section"><h2>More buildings</h2>
       <div className="discovery-result-list">{remaining.map(row => <DiscoveryPropertyResult key={row.candidate.id} row={row} synthetic={results.synthetic} />)}</div></section>}
     {!ranked.length && results.phase === 'done' && <EmptyState title="No matching buildings">Try more boroughs, a wider map area, or fewer rating filters.</EmptyState>}
     {results.phase === 'idle' && <p className="discovery-ready">Start with all of NYC or select an area. Your best matches will appear as buildings are evaluated.</p>}

@@ -2,11 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { MessageSquare, X } from 'lucide-react'
 import type { BuildingComparison, RatingPreferences, ShortlistAdvice } from '../domain'
 import type { HousingDataProvider } from '../services/contracts'
+import type { DiscoveryPreferences } from '../../../shared/discovery'
 import { ErrorPanel, Skeleton } from './ui'
 
 type Result = {key: string} & ({status: 'loading'} | {status: 'success'; advice: ShortlistAdvice} | {status: 'error'; message: string})
-export function ShortlistAdvisor({comparison, preferences, service, accountId}: {
-  comparison: BuildingComparison; preferences: RatingPreferences; service: HousingDataProvider; accountId?: string
+export function ShortlistAdvisor({comparison, preferences, service, accountId, ratingPriorities}: {
+  comparison: BuildingComparison; preferences: RatingPreferences; service: HousingDataProvider; accountId?: string; ratingPriorities?: DiscoveryPreferences
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -16,7 +17,7 @@ export function ShortlistAdvisor({comparison, preferences, service, accountId}: 
   const [situation, setSituation] = useState('')
   const [result, setResult] = useState<Result>()
   const pending = useRef<AbortController | null>(null)
-  const comparisonKey = useMemo(() => JSON.stringify([comparison, preferences, accountId]), [comparison, preferences, accountId])
+  const comparisonKey = useMemo(() => JSON.stringify([comparison, preferences, accountId, ratingPriorities]), [comparison, preferences, accountId, ratingPriorities])
   const key = comparisonKey + situation
   const current = result?.key === key ? result : undefined
   useEffect(() => {
@@ -48,7 +49,7 @@ export function ShortlistAdvisor({comparison, preferences, service, accountId}: 
     pending.current = controller
     setResult({key, status: 'loading'})
     try {
-      const advice = await service.explainShortlist!({comparison, preferences, accountId, situation: situation.trim() || undefined}, controller.signal)
+      const advice = await service.explainShortlist!({comparison, preferences, accountId, ratingPriorities, situation: situation.trim() || undefined}, controller.signal)
       if (!controller.signal.aborted) setResult({key, status: 'success', advice})
     } catch (error) {
       if (!controller.signal.aborted) setResult({key, status: 'error', message: error instanceof Error ? error.message : 'Shortlist answer unavailable. Try again.'})
@@ -69,7 +70,7 @@ export function ShortlistAdvisor({comparison, preferences, service, accountId}: 
           <button className="assistant-close" aria-label="Close shortlist assistant" onClick={() => setClosing(true)}><X size={21} /></button>
         </header>
         <div className="shortlist-drawer-content shortlist-advisor">
-    <p className="section-intro">Explain this ranking using your priorities and the available records.</p>
+    <p className="section-intro">{ratingPriorities ? 'Explain the building ratings using your priorities and the available records.' : 'Explain the record comparison and its data gaps.'}</p>
     <form onSubmit={submit}>
       <label htmlFor={id + '-situation'}>Anything about your situation? <span className="muted">(optional)</span></label>
       <textarea id={id + '-situation'} maxLength={300} rows={2} value={situation}
@@ -79,7 +80,7 @@ export function ShortlistAdvisor({comparison, preferences, service, accountId}: 
         }} />
       <div className="shortlist-input-notes"><p id={id + '-hint'}>Describe your needs, not personal details such as religion, ethnicity or family status.</p>
         <span id={id + '-count'}>{situation.length}/300</span></div>
-      <button className="button primary" type="submit" disabled={current?.status === 'loading'}>Ask Hearthstone about this shortlist</button>
+      <button className="button primary" type="submit" disabled={current?.status === 'loading'}>Ask about this shortlist</button>
     </form>
     {current?.status === 'loading' && <Skeleton label="Preparing your shortlist answer" variant="rows" count={2} />}
     {current?.status === 'error' && <ErrorPanel message={current.message} />}

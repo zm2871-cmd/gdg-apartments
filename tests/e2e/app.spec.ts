@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-for(const width of [375,768,1440])test(`homepage responsive at ${width}`,async({page})=>{await page.setViewportSize({width,height:1000});await page.goto('/');await expect(page.getByRole('heading',{name:/Know the building/,level:1})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`test-results/home-${width}.png`,fullPage:true});});
+for(const width of [375,768,1440])test(`homepage responsive at ${width}`,async({page})=>{await page.setViewportSize({width,height:1000});await page.goto('/');await expect(page.getByRole('heading',{name:/Every address/,level:1})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`test-results/home-${width}.png`,fullPage:true});});
 test('legacy demo report labels synthetic records, filters evidence and history, and makes no AI calls', async ({page}) => {
   let aiCalls=0;
   await page.route('**/api/ai/**', route=>{aiCalls++;return route.abort();});
@@ -62,7 +62,7 @@ test('compare applies account weights, preserves ranking in fallback, and suppor
   await expect(page.getByRole('heading', {name: 'Compare buildings'})).toBeVisible();
   await page.getByRole('button', {name: addresses[0], exact: true}).click();
   await page.getByRole('button', {name: addresses[1], exact: true}).click();
-  const ranking = page.getByRole('region', {name: 'Your ranking', exact: true});
+  const ranking = page.getByRole('region', {name: 'Record-by-record comparison', exact: true});
   await expect(ranking.locator('ol > li').first()).toContainText(addresses[1]);
   await expect(page.locator('.compare-building')).toHaveCount(2);
   await page.getByText('Rating preferences', {exact: true}).click();
@@ -83,7 +83,7 @@ test('compare applies account weights, preserves ranking in fallback, and suppor
   expect(comparisons.at(-1)?.ids).toEqual(ids.slice(0,2));
   expect(comparisons.at(-1)?.weights).toBeUndefined();
   await page.getByRole('button', {name: 'Shortlist assistant', exact: true}).click();
-  await page.getByRole('button', {name: 'Ask Hearthstone about this shortlist', exact: true}).click();
+  await page.getByRole('button', {name: 'Ask about this shortlist', exact: true}).click();
   await expect(page.getByText('AI unavailable. Showing the ranking explanation.', {exact: true})).toBeVisible();
   await expect(page.locator('.shortlist-fit')).toHaveCount(0);
   await expect(page.locator('.shortlist-advice-card').first()).toContainText(addresses[0]);
@@ -105,7 +105,7 @@ test('routes browser and legacy authentication callbacks to their respective han
   for (const path of ['/login', '/signup', '/auth/callback?flow=browser&code=test']) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(200);
-    expect(await response.text()).toContain('/hearthstone/assets/');
+    expect(await response.text()).toContain('/nyc-insight/assets/');
   }
   const legacy = await request.get('/auth/callback', { maxRedirects: 0 });
   expect(legacy.status()).toBe(303);
@@ -113,10 +113,10 @@ test('routes browser and legacy authentication callbacks to their respective han
 });
 
 
-test('shared and saved comparison links open the Hearthstone compare page', async ({ request }) => {
+test('shared and saved comparison links open the NYC Insight compare page', async ({ request }) => {
   for (const path of ['/compare', '/compare?ids=nyc-aaaaaaaaaaaaaaaaaaaaaaaa,nyc-bbbbbbbbbbbbbbbbbbbbbbbb']) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(200);
-    expect(await response.text()).toContain('/hearthstone/assets/');
+    expect(await response.text()).toContain('/nyc-insight/assets/');
   }
 });

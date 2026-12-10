@@ -1,4 +1,4 @@
-# Hearthstone Hub architecture
+# NYC Insight architecture
 
 ## Applications and ownership
 
@@ -19,7 +19,7 @@ Each deployable application uses its own npm manifest, lockfile, and environment
 | `tests/` | Backend and Next.js verification | Retain existing unit and browser suites |
 | `docs/` | Documentation | Current architecture and API, data-source, scoring, and lease references |
 | `reference/` | Documentation and supplied design material | Retain original references |
-| `public/` | Existing Next.js assets | Includes the generated embedded frontend in `public/hearthstone/` after a root build |
+| `public/` | Existing Next.js assets | Includes the generated embedded frontend in `public/nyc-insight/` after a root build |
 | `.git/` | Shared version-control metadata | Local repository state |
 | `node_modules/`, `.next/`, `test-results/` | Generated local files | Already ignored, absent from tracked source |
 
@@ -27,7 +27,7 @@ The frontend also has ignored dependency, build, and test-output directories. Th
 
 Gemini powers the single-building Report Assistant and At a Glance summary and Shortlist Advisor through server-only routes using public report evidence and labeled deterministic fallbacks; see [Gemini integration](gemini-integration.md). That guide documents the current model, timeouts, assistant retries, structured summary validation, and bounded in-process summary cache; shortlist ranking remains deterministic.
 
-Following the folder audit and the repository owner's cleanup request, the unused `aptsignal-auth/` application and `prototype/` experiment were removed. Neither active application imported them. The frontend retains its centralized Supabase OAuth implementation, and the root application retains its own cookie authentication and integrated Gemini advice. The removed source remains in Git history.
+Following the folder audit and the repository owner's cleanup request, the unused standalone authentication application and `prototype/` experiment were removed. Neither active application imported them. The frontend retains its centralized Supabase OAuth implementation, and the root application retains its own cookie authentication and integrated Gemini advice. The removed source remains in Git history.
 
 There is no root GitHub Actions workflow on this branch.
 
@@ -68,7 +68,7 @@ The frontend Report Assistant, At a Glance and Shortlist Advisor call their serv
 
 The Vite package builds to `frontend/dist/` and can be hosted independently with a history fallback for public routes, `/login`, `/signup`, and `/auth/callback`. The local Vite proxy forwards only `/api` to the configured backend. The backend retains its root Next.js build and Vercel cron configuration. Separate API origins require explicit server CORS configuration.
 
-The root production build embeds the Vite frontend under `public/hearthstone/`. Next.js rewrites frontend routes and the browser callback (`flow=browser`) to that bundle. The unmarked callback remains with Next.js for cookie sign-in.
+The root production build embeds the Vite frontend under `public/nyc-insight/`. Next.js rewrites frontend routes and the browser callback (`flow=browser`) to that bundle. The unmarked callback remains with Next.js for cookie sign-in.
 
 ## Coordinated backend migration
 

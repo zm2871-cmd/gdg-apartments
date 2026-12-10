@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand'
 // Builds questions a renter can ask the landlord, from this building's own records.
 // Every question says which records it comes from, so nothing is invented.
 import { formatDate, type BuildingReport, type GradeCategory, type Issue } from '../domain'
@@ -106,5 +107,5 @@ export function landlordQuestions(report: BuildingReport): LandlordQuestion[] {
 /** Plain-text version for copying or sharing. */
 export function questionsText(address: string, questions: LandlordQuestion[]) {
   return [`Questions to ask the landlord: ${address}`, '', ...questions.map((item, index) => `${index + 1}. ${item.question}`),
-    '', 'From public NYC records via Hearthstone Hub. Records may be late or incomplete.'].join('\n')
+    '', `From public NYC records via ${BRAND.name}. Records may be late or incomplete.`].join('\n')
 }

@@ -3,6 +3,7 @@ import {defaultWeights, weightsSchema, type Report} from '@/lib/domain';
 import {protect, requireRateAccount} from '@/lib/rate-limit';
 import {getProtectedReports} from '@/lib/reports';
 import {compare} from '@/lib/scoring';
+import {preferencesSchema} from '@/lib/discovery/model';
 import {explainShortlist} from '@/lib/shortlist-advice';
 import {guard, json, failure, readJson} from '@/lib/security';
 
@@ -12,6 +13,7 @@ const inputSchema = z.object({
   ids: z.array(z.string().regex(/^nyc-[a-f0-9]{24}$/)).min(2).max(3)
     .refine(ids => new Set(ids).size === ids.length),
   weights: weightsSchema.strict().optional(),
+  ratingPriorities: preferencesSchema.optional(),
   situation: z.string().trim().min(1).max(300).optional(),
 }).strict();
 class ShortlistQuotaError extends Error {
@@ -22,7 +24,7 @@ export async function POST(request: Request) {
   try {
     guard(request);
     const body: unknown = await readJson(request, 4096);
-    const {ids, weights = defaultWeights, situation} = inputSchema.parse(body);
+    const {ids, weights = defaultWeights, situation, ratingPriorities} = inputSchema.parse(body);
     // Explicit credentials must verify; never downgrade invalid/unverified credentials
     // or an account switch to anonymous quota. Guest requests remain public.
     const hasAccount = request.headers.has('authorization') || request.headers.has('x-hearthstone-account') ||
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
     }
     // Recompute from canonical server evidence; never accept client ranking data.
     const comparison = compare(reports, weights);
-    const result = await explainShortlist({reports, comparison, weights, situation,
+    const result = await explainShortlist({reports, comparison, weights, situation, ratingPriorities,
       beforeGenerate: async () => {
         // The generator invokes this only for the leader of an uncached model
         // generation. No-key fallbacks, cache hits and shared requests are free.

@@ -67,23 +67,23 @@ describe('Supabase configuration and return destinations', () => {
 describe('Supabase adapter', () => {
   it.each(['google', 'github'] as const)('starts %s OAuth with the frontend callback', async provider => {
     const { auth, adapter } = fixture()
-    await adapter.signInWithOAuth(provider, 'https://hearthstone.test/auth/callback')
-    expect(auth.signInWithOAuth).toHaveBeenCalledWith({ provider, options: { redirectTo: 'https://hearthstone.test/auth/callback' } })
+    await adapter.signInWithOAuth(provider, 'https://nyc-insight.test/auth/callback')
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({ provider, options: { redirectTo: 'https://nyc-insight.test/auth/callback' } })
   })
 
   it('keeps email-link login and signup on the same client', async () => {
     const { auth, adapter } = fixture()
-    await adapter.signInWithEmail('alice@example.test', 'https://hearthstone.test/auth/callback', true)
+    await adapter.signInWithEmail('alice@example.test', 'https://nyc-insight.test/auth/callback', true)
     expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
-      email: 'alice@example.test', options: { emailRedirectTo: 'https://hearthstone.test/auth/callback', shouldCreateUser: true },
+      email: 'alice@example.test', options: { emailRedirectTo: 'https://nyc-insight.test/auth/callback', shouldCreateUser: true },
     })
-    await adapter.signInWithEmail('alice@example.test', 'https://hearthstone.test/auth/callback', false)
+    await adapter.signInWithEmail('alice@example.test', 'https://nyc-insight.test/auth/callback', false)
     expect(auth.signInWithOtp.mock.calls[1][0].options.shouldCreateUser).toBe(false)
   })
 
   it('deduplicates callback processing and verifies the returned user', async () => {
     const { adapter, auth } = fixture()
-    const url = new URL('https://hearthstone.test/auth/callback?code=once')
+    const url = new URL('https://nyc-insight.test/auth/callback?code=once')
     const first = adapter.completeCallback(url)
     const second = adapter.completeCallback(url)
     expect(first).toBe(second)
@@ -96,19 +96,19 @@ describe('Supabase adapter', () => {
 
   it('rejects denied, malformed, expired, and unverified callbacks', async () => {
     const { adapter, auth } = fixture()
-    await expect(adapter.completeCallback(new URL('https://hearthstone.test/auth/callback?error=access_denied&error_description=private'))).rejects.toThrow(/cancelled/)
-    await expect(adapter.completeCallback(new URL('https://hearthstone.test/auth/callback'))).rejects.toThrow(/incomplete/)
+    await expect(adapter.completeCallback(new URL('https://nyc-insight.test/auth/callback?error=access_denied&error_description=private'))).rejects.toThrow(/cancelled/)
+    await expect(adapter.completeCallback(new URL('https://nyc-insight.test/auth/callback'))).rejects.toThrow(/incomplete/)
     expect(auth.exchangeCodeForSession).not.toHaveBeenCalled()
     auth.exchangeCodeForSession.mockResolvedValueOnce({ data: { session: null }, error: { message: 'technical stack' } })
-    await expect(adapter.completeCallback(new URL('https://hearthstone.test/auth/callback?code=expired'))).rejects.toThrow(/expired/)
+    await expect(adapter.completeCallback(new URL('https://nyc-insight.test/auth/callback?code=expired'))).rejects.toThrow(/expired/)
     auth.getUser.mockResolvedValueOnce({ data: { user: { id: 'bob' } }, error: null })
-    await expect(adapter.completeCallback(new URL('https://hearthstone.test/auth/callback?code=wrong-user'))).rejects.toThrow(/verified/)
+    await expect(adapter.completeCallback(new URL('https://nyc-insight.test/auth/callback?code=wrong-user'))).rejects.toThrow(/verified/)
   })
 
   it('reports provider and sign-out failures without server details', async () => {
     const { adapter, auth } = fixture()
     auth.signInWithOAuth.mockResolvedValueOnce({ data: {}, error: { code: 'provider_disabled', message: 'internal detail' } })
-    await expect(adapter.signInWithOAuth('google', 'https://hearthstone.test/auth/callback')).rejects.toThrow(/provider is unavailable/)
+    await expect(adapter.signInWithOAuth('google', 'https://nyc-insight.test/auth/callback')).rejects.toThrow(/provider is unavailable/)
     auth.signOut.mockResolvedValueOnce({ error: { message: 'internal detail' } })
     await expect(adapter.signOut()).rejects.toThrow(/could not be signed out/)
   })

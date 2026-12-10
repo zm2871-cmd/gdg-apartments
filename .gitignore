@@ -9,4 +9,5 @@ test-results/
 *.tsbuildinfo
 .vercel/
 public/hearthstone/
+public/nyc-insight/
 .DS_Store

@@ -11,4 +11,5 @@ export type FeaturedProperty = {
   footprint: Footprint | null;
   coverage: Pick<Coverage, 'source' | 'status'>[];
   evidence: DiscoveryEvidence;
+  scoringVersion?: string;
 };

@@ -18,7 +18,7 @@ describe('discovery area statistics', () => {
   it('reserves eligible counts for missing evidence and keeps measured scores intact', () => {
     const stats = areaDiscoveryStats([record(75, .5, .8), { categories: {}, warnings: [] }]);
     expect(stats.categories.maintenance).toMatchObject({ eligible: 2, observed: 1, scoreSum: 75 });
-    expect(areaDiscoveryEvidence(stats).categories.maintenance).toMatchObject({ score: 75, coverage: .25, confidence: .8 });
+    expect(areaDiscoveryEvidence(stats).categories.maintenance).toMatchObject({ score: 75, coverage: .25, confidence: .4 });
   });
 
   it('represents empty groups without a grade or a clean-hazard claim', () => {

@@ -11,9 +11,11 @@ const cache = new ExpiringCache<Transit>(1, 24 * 60 * 60_000);
 const pending = new SharedOperations<Transit>();
 const stationSchema = z.array(z.object({ latitude: z.coerce.number().min(40.4).max(41), longitude: z.coerce.number().min(-74.3).max(-73.6) })).min(300).max(799);
 
+export const cachedTransit = () => cache.get('stations');
+
 export async function getTransit(signal: AbortSignal, charge: Charge) {
   signal.throwIfAborted();
-  const previous = cache.get('stations');
+  const previous = cachedTransit();
   if (previous) return previous;
   return pending.run('stations', async operationSignal => {
     await charge(3);

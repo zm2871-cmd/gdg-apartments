@@ -43,8 +43,8 @@ test('live report shows readable building records first, says when noise data fa
   })
 
   // Ungraded rows show record facts instead of a blank badge, with one note about grading.
-  const grades = page.getByRole('region', {name: 'Building grades'})
-  await expect(grades.getByText('Letter grades need a citywide comparison')).toBeVisible()
+  const grades = page.getByRole('region', {name: 'Building records'})
+  await expect(grades.getByText('Categories show the records returned by each source.')).toBeVisible()
   await expect(grades.getByRole('img', {name: '1 record in the past year, not graded'}).first()).toBeVisible()
   await expect(grades.getByText('1 in the past year · 1 still open · latest Oct 1, 2026')).toBeVisible()
   await expect(grades.getByText('Nearby: 1 in the past year · latest Oct 20, 2026')).toBeVisible()

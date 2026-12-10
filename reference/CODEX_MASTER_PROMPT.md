@@ -1,10 +1,10 @@
-# APTSIGNAL — MASTER BUILD PROMPT FOR CODEX
+# NYC Insight — MASTER BUILD PROMPT FOR CODEX
 
 > Paste this entire file into Codex, or place it in the repository and tell Codex to implement it. This is an implementation specification, not a request for a mockup. Work in the current repository and create the actual runnable application.
 
 ## 0. Agent operating instructions
 
-You are acting as a senior full-stack engineer, product designer, geospatial data engineer, QA engineer, and security-minded technical lead. Build **AptSignal**, a functional NYC-first apartment due-diligence platform. The user is building a real product, not a school-project demo and not an AI-generated landing page. Deliver real code, migrations, unit tests, browser tests, API integrations, documentation, and deployment configuration.
+You are acting as a senior full-stack engineer, product designer, geospatial data engineer, QA engineer, and security-minded technical lead. Build **NYC Insight**, a functional NYC-first apartment due-diligence platform. The user is building a real product, not a school-project demo and not an AI-generated landing page. Deliver real code, migrations, unit tests, browser tests, API integrations, documentation, and deployment configuration.
 
 **Execution rules**
 
@@ -21,7 +21,7 @@ You are acting as a senior full-stack engineer, product designer, geospatial dat
 
 ## 1. Product definition
 
-**Working name:** AptSignal (treat name as provisional; do not claim trademark/domain availability).
+**Working name:** NYC Insight (treat name as provisional; do not claim trademark/domain availability).
 
 **Tagline:** `Know the building before you sign.`
 
@@ -103,7 +103,7 @@ Grade colors must ALWAYS have visible letters and text labels; never use color a
 
 ### Homepage `/`
 
-- Sticky, compact navbar: brand AptSignal; `How it works`, `Compare`, `Lease checker`, `Data sources`; auth/sign-in or account menu; primary `Check an address` CTA. Responsive mobile nav.
+- Sticky, compact navbar: brand NYC Insight; `How it works`, `Compare`, `Lease checker`, `Data sources`; auth/sign-in or account menu; primary `Check an address` CTA. Responsive mobile nav.
 - Above-the-fold split hero. Left: eyebrow `APARTMENT RESEARCH FOR REAL LIFE`, heading `Know the building before you sign.`, subheading `Check NYC building history, spot red flags, and compare apartments with confidence.`, large address autocomplete with keyboard support and a clear CTA. Microcopy: `Based on public NYC records. Every finding has a source.`
 - Right: credible *explicitly labeled sample report* card illustrating an **example** overall indicator, category risk tiles, map preview, a couple of trends, and source attributions. All illustration/example values labeled `Illustrative example` and never represented as genuine city data. If you can render a deterministic demo report, use that in the right-hand card.
 - Below fold: 3 beautiful preview panels: `Know the building`, `Compare your shortlist`, `Review the lease`; an explanation of data sources and trust limitations; how it works; final CTA; polished footer with legal pages.
@@ -292,7 +292,7 @@ Create a `SCORING_CONFIG` module containing version, category weights, decay win
 2. Reliability multiplier: confirmed HPD violation=1; DOHMH positive inspection=1; bedbug owner filing=0.65; distinct grouped 311 complaint=0.25. Keep risk channels separate and don't treat all signals as equal.
 3. Recency multiplier: last 365 days=1, days 366–1095=0.35, older=0.10; status adjustment for verified resolved/closed events=0.30 relative to open/unresolved. Use correct date fields and treat unknown status explicitly.
 4. Aggregate into `weighted_event_burden` by category, but set `grade=null` unless matching confidence and source coverage are acceptable. For comparability, determine a documented denominator (ideally reliable building unit count for building-specific events; neighborhood incidents normalized by area/time). If needed, present only burden/count + `Insufficient comparative baseline` rather than turning arbitrary burdens into grades.
-5. **Only publish citywide A–F comparison grades after implementing a reproducible citywide reference distribution** for comparable cohorts (for example unit-size band, borough, source coverage, rolling time window). Compute category risk percentile on adequate comparable data and map lower risk to A, next to B, middle to C, higher to D, highest to F. A provisional percentile scheme is A 0–20, B 20–40, C 40–60, D 60–80, F 80–100 risk percentile; call this `AptSignal risk indicator`, not an NYC government-issued grade. Freeze cohorts and snapshot version to avoid unpredictable results. With fewer than an explicit minimum supported cohort size (e.g., 100 complete comparable buildings), render `Not yet graded` instead of an arbitrary A.
+5. **Only publish citywide A–F comparison grades after implementing a reproducible citywide reference distribution** for comparable cohorts (for example unit-size band, borough, source coverage, rolling time window). Compute category risk percentile on adequate comparable data and map lower risk to A, next to B, middle to C, higher to D, highest to F. A provisional percentile scheme is A 0–20, B 20–40, C 40–60, D 60–80, F 80–100 risk percentile; call this `NYC Insight risk indicator`, not an NYC government-issued grade. Freeze cohorts and snapshot version to avoid unpredictable results. With fewer than an explicit minimum supported cohort size (e.g., 100 complete comparable buildings), render `Not yet graded` instead of an arbitrary A.
 6. Explain exactly which events contributed to any grade and show source coverage + score version. Recompute scores when records are corrected or new ingestion arrives. Do not grade too confidently using unverified complaints only.
 7. For the homepage SAMPLE ONLY, display synthetic letter grades clearly labeled `Illustrative sample, not a real address`.
 

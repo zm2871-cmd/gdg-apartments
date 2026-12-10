@@ -7,14 +7,18 @@ import {reportContext} from './building-advice';
 import {shortlistFacts, shortlistFactualText, renderShortlistSelection, shortlistSelectionJsonSchema} from './shortlist-renderer';
 import {categories, labels, type Category, type Report} from './domain';
 import type {compare} from './scoring';
+import {compareBuildingRatings, type DiscoveryPreferences} from '../../shared/discovery';
+import {reportRatingPayload} from './discovery/ratings';
 
 type Comparison = ReturnType<typeof compare>;
+type BuildingRating = ReturnType<typeof reportRatingPayload>['overallRating'];
 const RECENT_RECORD_LIMIT = 5;
 const DESCRIPTION_LIMIT = 240;
 
 /** Project server evidence explicitly; never spread identity or raw record objects into AI input. */
 export function shortlistContext(
   reports: Report[], comparison: Comparison, weights: Record<Category, number>, situation?: string,
+  buildingRatings?: Map<string, BuildingRating>,
 ) {
   if (comparison.method !== 'relative_shortlist' || !comparison.details) {
     throw new Error('Shortlist context requires a live comparison.');
@@ -25,12 +29,13 @@ export function shortlistContext(
   if (ordered.some(row => !byId.has(row.id))) throw new Error('Comparison report missing.');
   return {
     status: details.status,
-    reason: details.reason,
+    usesBuildingRatings: !!buildingRatings,
+    reason: buildingRatings ? null : details.reason,
     priorities: {weights: {...weights}, usedShare: details.priorities.share, excluded: [...details.priorities.excluded]},
     // This is untrusted renter data, not part of any system instruction.
     situation: situation?.trim() || null,
     ranking: ordered.map(row => ({
-      id: row.id, address: byId.get(row.id)!.identity.address, shortlistGrade: row.grade, score: row.value,
+      id: row.id, address: byId.get(row.id)!.identity.address, shortlistGrade: row.grade, score: buildingRatings?.get(row.id)?.score ?? row.value,
     })),
     categories: details.categories.map(detail => ({
       category: detail.category, comparable: detail.comparable, close: detail.close,
@@ -53,6 +58,7 @@ export function shortlistContext(
     buildings: ordered.map(row => {
       const report = byId.get(row.id)!;
       const {identity} = report;
+      const { counts, rating } = reportContext(report, buildingRatings?.get(row.id));
       return {
         id: identity.id, address: identity.address,
         // PLUTO counts describe a tax lot, not necessarily a single building.
@@ -63,7 +69,7 @@ export function shortlistContext(
           confidence: identity.confidence,
         },
         coverage: report.coverage.map(source => ({source: source.source, status: source.status, count: source.count})),
-        counts: reportContext(report).counts,
+        counts, rating,
         // These are returned rows, including excluded sources and non-positive records,
         // not deduplicated/severity-weighted scoring inputs or proof of current conditions.
         recordCounts: {
@@ -152,7 +158,7 @@ export function checkAdvice(advice: unknown, comparison: Comparison): advice is 
       : fits[row.fit] <= fits[buildings[index - 1].fit]));
 }
 
-export function fallbackShortlist(comparison: Comparison, reports: Report[]): ShortlistAdvice {
+export function fallbackShortlist(comparison: Comparison, reports: Report[]): Extract<ShortlistAdvice, { mode: 'fallback' }> {
   const ordered = shortlistOrder(comparison);
   const details = comparison.details!;
   const byId = new Map(reports.map(report => [report.identity.id, report]));
@@ -186,12 +192,12 @@ export function fallbackShortlist(comparison: Comparison, reports: Report[]): Sh
 
 
 export const SHORTLIST_MODEL = 'gemini-3.5-flash-lite';
-const SHORTLIST_VERSION = 'shortlist-v4';
+const SHORTLIST_VERSION = 'shortlist-v5';
 const CACHE_LIMIT = 500;
 const shortlistCache = new Map<string, {advice: ShortlistAdvice; expires: number}>();
 const shortlistPending = new Map<string, Promise<ShortlistAdvice>>();
 type ExplainShortlistInput = {
-  reports: Report[]; comparison: Comparison; weights: Record<Category, number>; situation?: string;
+  reports: Report[]; comparison: Comparison; weights: Record<Category, number>; situation?: string; ratingPriorities?: DiscoveryPreferences;
   /** Ticket 06 reserves quota here, before the first provider call. Denials propagate. */
   beforeGenerate?: () => Promise<void>;
 };
@@ -206,9 +212,37 @@ function summaryTime(reports: Report[]) {
   return reports.map(report => report.checkedAt).sort()[0];
 }
 
+function ratingComparison(input: ExplainShortlistInput) {
+  const { comparison, ratingPriorities } = input;
+  if (!ratingPriorities || comparison.method !== 'relative_shortlist') return { comparison };
+  const rows = input.reports.map(report => ({
+    id: report.identity.id, address: report.identity.address, rating: reportRatingPayload(report, ratingPriorities).overallRating,
+  }));
+  const { ordered, status } = compareBuildingRatings(rows);
+  return {
+    buildingRatings: new Map(ordered.map(row => [row.id, row.rating])),
+    comparison: {
+      ...comparison, details: { ...comparison.details, status },
+      ranked: ordered.map(({ id, rating }) => ({
+        id, value: 100 - rating.score, grade: rating.grade === 'N/A' ? null : rating.grade,
+      })),
+      recommendedBuildingId: status === 'ranked' ? ordered[0].id : null,
+    },
+  };
+}
+
+function factualFallback(input: ExplainShortlistInput, context: ReturnType<typeof shortlistContext>): ShortlistAdvice {
+  const fallback = fallbackShortlist(input.comparison, input.reports);
+  const facts = context.usesBuildingRatings ? shortlistFacts(context) : [];
+  const buildings = context.usesBuildingRatings ? fallback.buildings.map(building => ({
+    ...building, reasons: facts.filter(fact => fact.buildingId === building.id).slice(0, 2).map(fact => fact.text),
+  })) : fallback.buildings;
+  return { ...fallback, ...shortlistFactualText(context), buildings };
+}
+
 async function generateShortlist(input: ExplainShortlistInput, context: ReturnType<typeof shortlistContext>): Promise<ShortlistAdvice> {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return {...fallbackShortlist(input.comparison, input.reports), ...shortlistFactualText(context)};
+  if (!apiKey) return factualFallback(input, context);
   // This is outside provider error handling: a quota failure must become a 429
   // at the route, not a cached fallback. Retries belong to the same reservation.
   await input.beforeGenerate?.();
@@ -243,19 +277,20 @@ async function generateShortlist(input: ExplainShortlistInput, context: ReturnTy
     }
     if (!retry) break;
   }
-  return {...fallbackShortlist(input.comparison, input.reports), ...shortlistFactualText(context)};
+  return factualFallback(input, context);
 }
 
 /** No raw situation text is kept in cache keys, cache entries, or logs. */
 export async function explainShortlist(input: ExplainShortlistInput): Promise<ShortlistExplanation> {
-  const context = shortlistContext(input.reports, input.comparison, input.weights, input.situation);
+  const { comparison, buildingRatings } = ratingComparison(input);
+  const context = shortlistContext(input.reports, comparison, input.weights, input.situation, buildingRatings);
   // Include scoring output too: recency-weighted results can change even when
   // source records do not. Retrieval timestamps alone must not invalidate reuse.
   const reports = input.reports.map(report => ({identity: report.identity, records: report.records,
     coverage: report.coverage.map(source => ({source: source.source, status: source.status, count: source.count, message: source.message}))}));
   const key = createHash('sha256').update(JSON.stringify({version: SHORTLIST_VERSION, model: SHORTLIST_MODEL,
     rankedIds: context.ranking.map(row => row.id), reports, comparison: input.comparison,
-    weights: input.weights, situation: context.situation})).digest('hex');
+    weights: input.weights, buildingRatings: buildingRatings && [...buildingRatings.values()], situation: context.situation})).digest('hex');
   const cached = shortlistCache.get(key);
   if (cached && cached.expires > Date.now()) {
     return {advice: {...structuredClone(cached.advice), checkedAt: summaryTime(input.reports)}, cached: true, shared: false};
@@ -264,7 +299,7 @@ export async function explainShortlist(input: ExplainShortlistInput): Promise<Sh
   const pending = shortlistPending.get(key);
   if (pending) return {advice: {...structuredClone(await pending), checkedAt: summaryTime(input.reports)}, cached: false, shared: true};
   // Defer generation so the pending entry exists before quota reservation starts.
-  const task = Promise.resolve().then(() => generateShortlist(input, context)).then(advice => {
+  const task = Promise.resolve().then(() => generateShortlist({ ...input, comparison }, context)).then(advice => {
     // A model may ignore the no-quoting instruction. Do not retain an answer
     // containing the raw situation note, even in this process-local cache.
     const note = context.situation?.toLowerCase();

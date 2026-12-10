@@ -91,3 +91,30 @@ it('preserves missing reports, synthetic rejection and upstream protection error
   getProtectedReports.mockRejectedValueOnce(new ServiceError('RATE_LIMIT_UNAVAILABLE',503,'Unavailable'));expect((await POST(request())).status).toBe(503);
   expect(generate).not.toHaveBeenCalled();
 });
+
+it('uses the shared rating order and evidence confidence for current comparison requests', async () => {
+  vi.stubEnv('GEMINI_API_KEY', '');
+  const first = report(ids[0]);
+  first.records = first.records.map(record => ({ ...record, date: first.checkedAt }));
+  getProtectedReports.mockResolvedValueOnce([first, report(ids[1])]);
+  const { POST } = await import('../../src/app/api/ai/shortlist/route');
+  const response = await POST(request({ ids, ratingPriorities: { mode: 'default' } }));
+  expect(response.status).toBe(200);
+  const answer = await response.json();
+  expect(answer).toMatchObject({ mode: 'fallback', status: 'ranked', rankedIds: [ids[1], ids[0]] });
+  expect(answer.buildings[0].reasons[0]).toMatch(/^Rating 100\/100 \(A\)\. \d+% evidence confidence\.$/);
+  expect(generate).not.toHaveBeenCalled();
+});
+
+it('labels estimated ratings and withholds a shortlist recommendation when evidence is missing', async () => {
+  vi.stubEnv('GEMINI_API_KEY', '');
+  const missing = { ...report(ids[0]), records: [], coverage: [] };
+  getProtectedReports.mockResolvedValueOnce([missing, report(ids[1])]);
+  const { POST } = await import('../../src/app/api/ai/shortlist/route');
+  const response = await POST(request({ ids, ratingPriorities: { mode: 'default' } }));
+  expect(response.status).toBe(200);
+  const answer = await response.json();
+  expect(answer.status).toBe('insufficient_evidence');
+  expect(answer.buildings.find((building: {id: string}) => building.id === ids[0]).reasons[0])
+    .toMatch(/^Estimated rating .* 0% evidence confidence\.$/);
+});

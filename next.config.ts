@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
-const hearthstoneIndex = '/hearthstone/index.html';
+import { BRAND } from './shared/brand';
+
+const frontendIndex = BRAND.embeddedPath + 'index.html';
 
 const config: NextConfig = {
   turbopack: { root: process.cwd() },
@@ -8,18 +10,18 @@ const config: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        { source: '/', destination: hearthstoneIndex },
-        { source: '/discover', destination: hearthstoneIndex },
-        { source: '/map', destination: hearthstoneIndex },
-        { source: '/search', destination: hearthstoneIndex },
-        { source: '/building/:buildingId((?!demo-[123]$)[^/]+)', destination: hearthstoneIndex },
-        { source: '/compare', destination: hearthstoneIndex },
-        { source: '/saved', destination: hearthstoneIndex },
-        { source: '/account', destination: hearthstoneIndex },
-        { source: '/login', destination: hearthstoneIndex },
-        { source: '/signup', destination: hearthstoneIndex },
-        { source: '/auth/callback', has: [{ type: 'query', key: 'flow', value: 'browser' }], destination: hearthstoneIndex },
-        { source: '/how-it-works', destination: hearthstoneIndex },
+        { source: '/', destination: frontendIndex },
+        { source: '/discover', destination: frontendIndex },
+        { source: '/map', destination: frontendIndex },
+        { source: '/search', destination: frontendIndex },
+        { source: '/building/:buildingId((?!demo-[123]$)[^/]+)', destination: frontendIndex },
+        { source: '/compare', destination: frontendIndex },
+        { source: '/saved', destination: frontendIndex },
+        { source: '/account', destination: frontendIndex },
+        { source: '/login', destination: frontendIndex },
+        { source: '/signup', destination: frontendIndex },
+        { source: '/auth/callback', has: [{ type: 'query', key: 'flow', value: 'browser' }], destination: frontendIndex },
+        { source: '/how-it-works', destination: frontendIndex },
       ],
       afterFiles: [],
       fallback: [],

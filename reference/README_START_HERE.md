@@ -1,4 +1,4 @@
-# AptSignal Codex handoff
+# NYC Insight Codex handoff
 
 This bundle is a **ready-to-use implementation prompt**, not the application source code.
 

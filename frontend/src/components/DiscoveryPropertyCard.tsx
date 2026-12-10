@@ -1,3 +1,4 @@
+import { RatingMetrics } from './OverallRating'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bookmark, GitCompareArrows } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -7,7 +8,6 @@ import { useWorkspace } from '../app/workspace'
 import type { RatedCandidate } from '../services/discovery-model'
 import { prepareDiscoveryReport } from '../services/discovery'
 import SaveAccess from './SaveAccess'
-import { GradeBadge } from './ui'
 
 type Action = 'report' | 'compare' | 'save'
 export function DiscoveryPropertyResult({ row, rank, synthetic = false }: { row: RatedCandidate; rank?: number; synthetic?: boolean }) {
@@ -80,23 +80,21 @@ export function DiscoveryPropertyCard({ row, rank, actions }: { row: RatedCandid
   const strengths = interpretable.filter(item => item.value.score >= 70).slice(0, 2).map(item => DISCOVERY_LABELS[item.key])
   const concerns = interpretable.filter(item => item.value.score < 60).slice(-2).map(item => DISCOVERY_LABELS[item.key])
   return <article className="discovery-property-card">
-    <div className="discovery-property-rank" aria-label={rank ? `Rank ${rank}` : 'Not ranked'}>{rank ? `#${rank}` : '—'}</div>
+    {rank && <div className="discovery-property-rank" aria-label={`Rank ${rank}`}>#{rank}</div>}
     <div className="discovery-property-content">
       <div className="discovery-property-head"><div><h3>{candidate.address}</h3>
         <p className="muted">{[candidate.neighborhood, candidate.borough].filter(Boolean).join(' · ') || 'New York City'}</p></div>
-        <GradeBadge letter={rating.grade === 'N/A' ? null : rating.grade} /></div>
-      <p className="discovery-property-rating"><strong key={rating.score === null ? 'pending' : Math.round(rating.score)} className="discovery-rating-value">
-        {rating.score === null ? 'Personalized rating pending more evidence' : `Personalized rating ${Math.round(rating.score)}/100`}</strong>
-        <span> · {Math.round(rating.confidence * 100)}% confidence · {Math.round(rating.coverage * 100)}% coverage</span></p>
+      </div>
+      <RatingMetrics rating={rating} />
       <p className="discovery-property-availability">{candidate.availability === 'verified_available'
-        ? 'Verified rental listing' : 'Recommended building · Rental availability and price unverified'}</p>
+        ? 'Verified rental listing' : 'Rental availability and price unverified'}</p>
       {(strengths.length > 0 || concerns.length > 0 || rating.warnings.length > 0 || eligibility === 'unknown') &&
-        <div className="discovery-property-notes">
+        <details className="discovery-property-notes"><summary>Rating evidence and requirements</summary>
           {strengths.length > 0 && <p><strong>Strengths:</strong> {strengths.join(', ')}</p>}
           {concerns.length > 0 && <p><strong>Concerns:</strong> {concerns.join(', ')}</p>}
-          {rating.warnings.length > 0 && <p><strong>Concerns:</strong> {rating.warnings.length} unresolved hazard {rating.warnings.length === 1 ? 'warning' : 'warnings'}</p>}
+          {rating.warnings.length > 0 && <p><strong>Unresolved hazards:</strong> {rating.warnings.length} unresolved hazard {rating.warnings.length === 1 ? 'warning' : 'warnings'}</p>}
           {eligibility === 'unknown' && <p>Some preferences, including any rent limit, cannot be verified with available evidence.</p>}
-        </div>}
+        </details>}
       {actions}
     </div>
   </article>

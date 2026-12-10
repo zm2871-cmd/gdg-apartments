@@ -1,8 +1,8 @@
-import type { Evidence, Report } from '../src/lib/domain';
+import type { Evidence, Identity, Report } from '../src/lib/domain';
 import { sourceNames } from '../src/lib/nyc/sources';
 import { groupKey, hasReliableBuildingSize, isResolvedViolation } from '../src/lib/scoring';
 
-export const DISCOVERY_VERSION = 'nyc-discovery-v1-provisional';
+export const DISCOVERY_VERSION = 'nyc-insight-v2';
 export const DISCOVERY_CATEGORIES = [
   'maintenance', 'health', 'safety', 'noise', 'transportation', 'convenience', 'affordability',
 ] as const;
@@ -31,9 +31,9 @@ export const DEFAULT_WEIGHTS: Readonly<Record<DiscoveryCategory, number>> = {
 };
 export const DISCOVERY_CONFIG = {
   version: DISCOVERY_VERSION,
-  minimumCategoryCoverage: .5,
-  minimumRatingCoverage: .6,
-  minimumRatingConfidence: .55,
+  neutralBaseline: 75,
+  evidenceFreshnessHalfLifeDays: 180,
+  reportingWindowYears: 3,
   incident: {
     scale: { repairs: .7, heat: .8, pests: .65, sanitation: .55, hazards: 1.1, nearbyNoise: .16 },
     halfLifeDays: 365, smoothingUnits: 5, noiseExposureUnits: 12, resolvedMultiplier: .3,
@@ -55,6 +55,11 @@ export type DiscoveryEvidence = {
   subratings?: Partial<Record<DiscoverySubrating, ScoreObservation>>;
   warnings: CriticalWarning[];
   criticalStatus?: 'clear' | 'unknown';
+  inapplicable?: readonly (DiscoveryCategory | DiscoverySubrating)[];
+  comparables?: readonly ComparableEvidence[];
+};
+export type ComparableEvidence = Pick<DiscoveryEvidence, 'categories' | 'subratings'> & {
+  scope: 'local' | 'borough' | 'city';
 };
 export type DiscoveryDealbreakers = { avoidCriticalHazards?: boolean; requireVerifiedRental?: boolean; maxMonthlyRent?: number };
 export type DiscoveryPreferences = {
@@ -110,27 +115,33 @@ function validObservation(value?: ScoreObservation): value is ScoreObservation {
     Number.isFinite(value.coverage) && value.coverage > 0 && value.coverage <= 1 &&
     Number.isFinite(value.confidence) && value.confidence >= 0 && value.confidence <= 1;
 }
-function weightedObservation<K extends string>(keys: readonly K[], values: Partial<Record<K, ScoreObservation>>, weights: Partial<Record<K, number>>, minimumCoverage: number): ScoreObservation | null {
+function weightedObservation<K extends string>(
+  keys: readonly K[], values: Partial<Record<K, ScoreObservation>>, weights: Partial<Record<K, number>>,
+  inapplicable: DiscoveryEvidence['inapplicable'] = [],
+): ScoreObservation | null {
+  let applicable = 0;
   let available = 0;
   let score = 0;
   let confidence = 0;
   let coverage = 0;
-  const dates: string[] = [];
+  let checkedAt = '';
   const sources = new Set<string>();
   for (const key of keys) {
     const value = values[key];
     const weight = weights[key] ?? 0;
-    if (!weight || !validObservation(value)) continue;
+    if (!weight || inapplicable.includes(key as DiscoveryCategory | DiscoverySubrating)) continue;
+    applicable += weight;
+    if (!validObservation(value)) continue;
     available += weight;
     score += weight * value.score;
     coverage += weight * value.coverage;
     confidence += weight * value.confidence;
-    if (value.checkedAt) dates.push(value.checkedAt);
+    if (value.checkedAt && (!checkedAt || value.checkedAt < checkedAt)) checkedAt = value.checkedAt;
     for (const source of value.sources) sources.add(source);
   }
-  if (!available || coverage + Number.EPSILON < minimumCoverage) return null;
-  return { score: Math.min(100, score / available), confidence: clamp(confidence / available), coverage: clamp(coverage),
-    checkedAt: dates.sort()[0] ?? '', sources: [...sources].sort() };
+  if (!available) return null;
+  return { score: Math.min(100, Math.round(score / available * 1e10) / 1e10), confidence: clamp(confidence / applicable),
+    coverage: clamp(coverage / applicable), checkedAt, sources: [...sources].sort() };
 }
 
 export type DiscoveryGrade = typeof DISCOVERY_CONFIG.grades[number][1] | 'N/A';
@@ -139,25 +150,61 @@ export function discoveryGrade(score: number | null): DiscoveryGrade {
     DISCOVERY_CONFIG.grades.find(([threshold]) => score >= threshold)![1];
 }
 
+export function confidenceLabel(confidence: number) {
+  if (confidence >= .9) return 'Very high';
+  if (confidence >= .75) return 'High';
+  if (confidence >= .5) return 'Moderate';
+  if (confidence >= .25) return 'Low';
+  return confidence > 0 ? 'Very low' : 'Estimated only';
+}
+
 export function rateDiscovery(evidence: DiscoveryEvidence, preferences: DiscoveryPreferences = DEFAULT_PREFERENCES) {
   const { categoryWeights, subcategoryWeights } = normalizeDiscoveryPreferences(preferences);
-  const categories = { ...evidence.categories };
-  if (preferences.mode === 'advanced' && evidence.subratings) {
+  function available(input: Pick<DiscoveryEvidence, 'categories' | 'subratings' | 'inapplicable'>) {
+    const categories = { ...input.categories };
+    const inapplicable = [...(input.inapplicable ?? [])];
     for (const category of DISCOVERY_CATEGORIES) {
-      const keys = DISCOVERY_SUBRATINGS[category];
-      if (!keys.some(key => evidence.subratings?.[key] !== undefined)) continue;
-      const composite = weightedObservation(keys, evidence.subratings, subcategoryWeights, DISCOVERY_CONFIG.minimumCategoryCoverage);
+      const keys: readonly DiscoverySubrating[] = DISCOVERY_SUBRATINGS[category];
+      if (keys.every(key => inapplicable.includes(key))) inapplicable.push(category);
+      if (!input.subratings || !keys.some(key => input.subratings?.[key] !== undefined || inapplicable.includes(key))) continue;
+      const composite = weightedObservation(keys, input.subratings, subcategoryWeights, inapplicable);
       if (composite) categories[category] = composite;
       else delete categories[category];
     }
+    for (const key of DISCOVERY_CATEGORIES) {
+      if (inapplicable.includes(key) || !validObservation(categories[key])) delete categories[key];
+    }
+    return { categories, observation: weightedObservation(DISCOVERY_CATEGORIES, categories, categoryWeights, inapplicable) };
   }
-  const available = weightedObservation(DISCOVERY_CATEGORIES, categories, categoryWeights, 0);
-  const confidence = available?.confidence ?? 0;
-  const coverage = available?.coverage ?? 0;
-  const score = confidence >= DISCOVERY_CONFIG.minimumRatingConfidence &&
-    coverage + Number.EPSILON >= DISCOVERY_CONFIG.minimumRatingCoverage ? available?.score ?? null : null;
-  return { score, grade: discoveryGrade(score), confidence, coverage, partial: coverage < 1 - Number.EPSILON,
+  const { categories, observation } = available(evidence);
+  let score = observation?.score;
+  let estimateScope: ComparableEvidence['scope'] | 'baseline' | null = null;
+  if (score === undefined) {
+    for (const comparable of evidence.comparables ?? []) {
+      const estimate = available({ ...comparable, inapplicable: evidence.inapplicable }).observation;
+      if (!estimate) continue;
+      score = estimate.score;
+      estimateScope = comparable.scope;
+      break;
+    }
+    if (score === undefined) {
+      score = DISCOVERY_CONFIG.neutralBaseline;
+      estimateScope = 'baseline';
+    }
+  }
+  const confidence = observation?.confidence ?? 0;
+  const coverage = observation?.coverage ?? 0;
+  return { score, grade: discoveryGrade(score), confidence, confidenceLabel: confidenceLabel(confidence),
+    coverage, partial: coverage < 1 - Number.EPSILON, estimated: estimateScope !== null, estimateScope,
     warnings: evidence.warnings, categories, version: DISCOVERY_VERSION };
+}
+
+export function compareBuildingRatings<T extends { id: string; address: string; rating: Pick<ReturnType<typeof rateDiscovery>, 'score' | 'estimated'> }>(rows: readonly T[]) {
+  const ordered = [...rows].sort((a, b) => b.rating.score - a.rating.score ||
+    a.address.localeCompare(b.address, 'en-US') || a.id.localeCompare(b.id));
+  const status = ordered.length < 2 || ordered.some(row => row.rating.estimated) ? 'insufficient_evidence'
+    : ordered[0].rating.score === ordered[1].rating.score ? 'tied' : 'ranked';
+  return { ordered, status } as const;
 }
 
 export function standardAndPersonalRatings(evidence: DiscoveryEvidence, preferences: DiscoveryPreferences = DEFAULT_PREFERENCES) {
@@ -186,6 +233,25 @@ export function assessDealbreakers(evidence: DiscoveryEvidence, preferences: Dis
   return 'eligible';
 }
 
+type RateableCandidate = { id: string; address: string; evidence: DiscoveryEvidence };
+export function rateDiscoveryCandidate<T extends RateableCandidate>(candidate: T, preferences: DiscoveryPreferences) {
+  return {
+    candidate, rating: rateDiscovery(candidate.evidence, preferences),
+    eligibility: assessDealbreakers(candidate.evidence, preferences),
+  };
+}
+
+type RatedDiscoveryCandidate = ReturnType<typeof rateDiscoveryCandidate>;
+export function meetsDiscoveryFilters(row: RatedDiscoveryCandidate, minimumScore: number, minimumConfidence: number) {
+  return row.eligibility !== 'excluded' && row.rating.score >= minimumScore && row.rating.confidence >= minimumConfidence;
+}
+
+export function compareDiscoveryCandidates(a: RatedDiscoveryCandidate, b: RatedDiscoveryCandidate) {
+  return Number(a.eligibility === 'unknown') - Number(b.eligibility === 'unknown') ||
+    b.rating.score - a.rating.score || b.rating.coverage - a.rating.coverage ||
+    a.candidate.address.localeCompare(b.candidate.address, 'en-US') || a.candidate.id.localeCompare(b.candidate.id);
+}
+
 function positive(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
@@ -203,8 +269,7 @@ function distanceScore(distance: number, full: number, limit: number) {
 type OpportunityScore = { observation: ScoreObservation | null; subratings: DiscoveryEvidence['subratings'] };
 const standardSubweights = normalizeDiscoveryPreferences().subcategoryWeights;
 function opportunity(category: DiscoveryCategory, values: NonNullable<DiscoveryEvidence['subratings']>): OpportunityScore {
-  return { observation: weightedObservation(DISCOVERY_SUBRATINGS[category], values, standardSubweights,
-    DISCOVERY_CONFIG.minimumCategoryCoverage), subratings: values };
+  return { observation: weightedObservation(DISCOVERY_SUBRATINGS[category], values, standardSubweights), subratings: values };
 }
 
 type IncidentSubrating = keyof typeof DISCOVERY_CONFIG.incident.scale;
@@ -272,11 +337,7 @@ function reportIncidents(report: Report, asOf: number): Incident[] {
     const subratings = incidentSubratings(record).filter(key => incidentSources[key].includes(record.source));
     incidents.push({ record, day, burden, critical, subratings });
   }
-  // Prefer an unresolved critical observation when copies disagree. For approximate
-  // complaint groups retain the largest contribution regardless of input order.
-  return incidents.sort((a, b) => Number(b.critical) - Number(a.critical) || b.burden - a.burden ||
-    a.record.id.localeCompare(b.record.id) || a.record.date.localeCompare(b.record.date) ||
-    a.record.description.localeCompare(b.record.description));
+  return incidents;
 }
 
 function uniqueIncidents(incidents: Incident[]) {
@@ -302,25 +363,53 @@ function uniqueIncidents(incidents: Incident[]) {
     }
     return id;
   });
-  const seen = new Set<string>();
-  return incidents.filter((_, index) => {
+  // Prefer an unresolved critical observation when copies disagree. Retain
+  // the greatest burden per group, with stable identity and evidence tie breaks.
+  const selected = new Map<string, Incident>();
+  for (let index = 0; index < incidents.length; index++) {
+    const incident = incidents[index];
     const key = root(ids[index]);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const previous = selected.get(key);
+    if (!previous || (Number(previous.critical) - Number(incident.critical) || previous.burden - incident.burden ||
+      incident.record.id.localeCompare(previous.record.id) || incident.record.date.localeCompare(previous.record.date) ||
+      incident.record.description.localeCompare(previous.record.description) ||
+      incident.record.category.localeCompare(previous.record.category)) < 0) {
+      selected.set(key, incident);
+    }
+  }
+  return [...selected.values()];
 }
 
+type SourceCoverage = Report['coverage'][number];
+
+const zeroIsAnObservation = new Set([violations, requests, noise]);
+const sourceReliability: Record<string, number> = {
+  [violations]: 1, [rodents]: 1, [bedbugs]: .65, [requests]: .25, [noise]: .25,
+};
+
 function scoreIncidents(key: IncidentSubrating, observed: Incident[], exposure: number,
-  completeSources: Map<string, string>): ScoreObservation {
-  const expected = incidentSources[key];
-  const sources = expected.filter(source => completeSources.has(source));
+  sourcesUsed: SourceCoverage[], asOf: number, relevance: number): ScoreObservation {
+  const completeness = sourcesUsed.reduce((sum, source) => {
+    const end = Date.parse(source.checkedAt);
+    const start = Date.parse(source.periodStart ?? '');
+    const expected = new Date(end);
+    expected.setUTCFullYear(expected.getUTCFullYear() - DISCOVERY_CONFIG.reportingWindowYears);
+    const window = Number.isFinite(start) ? clamp((end - start) / (end - expected.getTime())) : 1;
+    return sum + window * (source.status === 'truncated' ? .5 : 1);
+  }, 0) / incidentSources[key].length;
+  const reliability = sourcesUsed.reduce((sum, source) => sum + (sourceReliability[source.source] ?? 0), 0)
+    / sourcesUsed.length;
+  const checkedAt = sourcesUsed.map(source => new Date(source.checkedAt).toISOString()).sort()[0];
+  const freshness = 2 ** (-(asOf - Date.parse(checkedAt)) / (dayMs * DISCOVERY_CONFIG.evidenceFreshnessHalfLifeDays));
   const burden = observed.reduce((sum, event) => sum + event.burden, 0);
-  return observation(100 * Math.exp(-DISCOVERY_CONFIG.incident.scale[key] * burden / exposure), {
-    sources, checkedAt: sources.map(source => completeSources.get(source)!).sort()[0],
-    coverage: sources.length / expected.length,
-    confidence: observed.reduce((sum, { record }) => sum + DISCOVERY_CONFIG.incident.reliability[record.kind], 0) / observed.length,
-  });
+  const score = burden === 0 ? 100 : 100 * Math.exp(-DISCOVERY_CONFIG.incident.scale[key] * burden / exposure);
+  return observation(score, { sources: sourcesUsed.map(source => source.source), checkedAt,
+    coverage: completeness, confidence: completeness * reliability * freshness * relevance });
+}
+
+export function inapplicableDiscoveryCategories(identity: Pick<Identity, 'lotUnits' | 'lotBuildings' | 'confidence'>): DiscoveryEvidence['inapplicable'] {
+  return identity.lotUnits === 0 && identity.lotBuildings === 1 &&
+    (identity.confidence === 'building' || identity.confidence === 'tax_lot') ? ['affordability', 'marketValue'] : undefined;
 }
 
 export function reportDiscoveryEvidence(report: Report): DiscoveryEvidence {
@@ -329,23 +418,46 @@ export function reportDiscoveryEvidence(report: Report): DiscoveryEvidence {
   const asOf = Date.parse(report.checkedAt);
   if (report.demo || report.identity.demo || !Number.isFinite(asOf)) return evidence;
 
+  evidence.inapplicable = inapplicableDiscoveryCategories(report.identity);
   const matched = report.identity.confidence === 'building';
   const nearbyMatched = matched || report.identity.confidence === 'tax_lot';
-  const completeSources = new Map<string, string>();
+  const sourcesWithData = new Map<string, SourceCoverage>();
   for (const entry of report.coverage) {
     const time = Date.parse(entry.checkedAt);
-    if (entry.status === 'ok' && time <= asOf) completeSources.set(entry.source, new Date(time).toISOString());
+    if (['ok', 'stale', 'truncated'].includes(entry.status) && time <= asOf) sourcesWithData.set(entry.source, entry);
   }
   const incidents = reportIncidents(report, asOf);
   const critical = incidents.filter(({ record, critical }) => critical && record.scope !== 'nearby');
   const attributable = critical.filter(({ record }) => matched && (record.scope === 'building' || report.identity.lotBuildings === 1));
-  evidence.warnings = uniqueIncidents(attributable).map(({ record }) => ({
+  evidence.warnings = uniqueIncidents(attributable).sort((a, b) => a.record.id.localeCompare(b.record.id)).map(({ record }) => ({
     id: record.id, description: record.description, source: record.source, date: record.date, url: record.url,
   }));
-  if (matched && completeSources.has(violations) && !critical.length) evidence.criticalStatus = 'clear';
 
   const bySubrating = new Map<IncidentSubrating, Incident[]>();
-  const usable = incidents.filter(({ record, subratings }) => subratings.length > 0 && completeSources.has(record.source));
+  const populatedSources = new Set<string>();
+  const incidentStates = new Map<string, string>();
+  const conflicts = new Set<string>();
+  const unclearScope = new Set<string>();
+  const usable = incidents.filter(({ record, subratings }) => {
+    if (!subratings.length || !sourcesWithData.has(record.source)) return false;
+    if (record.scope === 'nearby' ? !nearbyMatched : !matched || (record.scope === 'tax_lot' && report.identity.lotBuildings !== 1)) {
+      unclearScope.add(record.source);
+      return false;
+    }
+    populatedSources.add(record.source);
+    const id = JSON.stringify([record.source, record.externalId || record.id]);
+    const state = JSON.stringify([record.positive, isResolvedViolation(record), record.severity]);
+    const prior = incidentStates.get(id);
+    if (prior !== undefined && prior !== state) conflicts.add(record.source);
+    incidentStates.set(id, state);
+    return true;
+  });
+  const violationCoverage = sourcesWithData.get(violations);
+  if (matched && (report.identity.hpd || report.identity.lotBuildings === 1) &&
+      violationCoverage?.status === 'ok' && !critical.length && !unclearScope.has(violations) &&
+      !conflicts.has(violations) && (violationCoverage.count === 0 || populatedSources.has(violations))) {
+    evidence.criticalStatus = 'clear';
+  }
   for (const incident of uniqueIncidents(usable)) {
     for (const key of incident.subratings) {
       const bucket = bySubrating.get(key);
@@ -355,11 +467,26 @@ export function reportDiscoveryEvidence(report: Report): DiscoveryEvidence {
   }
   const buildingExposure = hasReliableBuildingSize(report)
     ? report.identity.lotUnits! + DISCOVERY_CONFIG.incident.smoothingUnits : 0;
-  for (const [key, records] of bySubrating) {
-    if (key === 'nearbyNoise' && !nearbyMatched) continue;
+  for (const key of Object.keys(incidentSources) as IncidentSubrating[]) {
+    if (key === 'nearbyNoise' ? !nearbyMatched : !matched) continue;
+    const records = bySubrating.get(key) ?? [];
     const exposure = key === 'nearbyNoise' ? DISCOVERY_CONFIG.incident.noiseExposureUnits : buildingExposure;
-    if (!exposure) continue;
-    values[key] = scoreIncidents(key, records, exposure, completeSources);
+    if (!exposure && records.some(record => record.burden > 0)) continue;
+    const sourcesWithRelevantRecords = new Set(records.map(({ record }) => record.source));
+    const sourcesUsed = incidentSources[key].flatMap(source => {
+      const entry = sourcesWithData.get(source);
+      if (!entry) return [];
+      if (sourcesWithRelevantRecords.has(source)) return [entry];
+      const matchedScope = source === noise || report.identity.lotBuildings === 1 ||
+        (source === violations && !!report.identity.hpd);
+      const verifiedEmpty = entry.count === 0 && matchedScope && zeroIsAnObservation.has(source);
+      return entry.status === 'ok' && !unclearScope.has(source) && (verifiedEmpty || populatedSources.has(source)) ? [entry] : [];
+    });
+    if (!sourcesUsed.length) continue;
+    const identityRelevance = key === 'nearbyNoise' && !matched ? .75 : 1;
+    const relevance = sourcesUsed.reduce((sum, {source}) => sum + (conflicts.has(source) || unclearScope.has(source) ? .5 : 1), 0)
+      / sourcesUsed.length * identityRelevance;
+    values[key] = scoreIncidents(key, records, exposure, sourcesUsed, asOf, relevance);
   }
   for (const category of ['maintenance', 'health', 'safety', 'noise'] as const) {
     const value = opportunity(category, values).observation;
@@ -449,21 +576,36 @@ export function combineAreaDiscoveryStats(groups: readonly AreaDiscoveryStats[])
 }
 
 export function areaDiscoveryStats(buildings: readonly DiscoveryEvidence[]): AreaDiscoveryStats {
-  const measure = (value: ScoreObservation): AreaMeasure => ({
-    eligible: 1, observed: 1, scoreSum: value.score, coverageSum: value.coverage, confidenceSum: value.confidence,
-    checkedAt: value.checkedAt, sources: value.sources,
-  });
-  return combineAreaDiscoveryStats(buildings.map(evidence => ({
-    eligible: 1,
-    categories: Object.fromEntries(DISCOVERY_CATEGORIES.flatMap(key => {
-      const value = evidence.categories[key];
-      return validObservation(value) ? [[key, measure(value)]] : [];
-    })),
-    subratings: Object.fromEntries(subratings.flatMap(key => {
-      const value = evidence.subratings?.[key];
-      return validObservation(value) ? [[key, measure(value)]] : [];
-    })),
-  })));
+  function measure<K extends DiscoveryCategory | DiscoverySubrating>(
+    key: K, select: (building: DiscoveryEvidence) => ScoreObservation | undefined,
+  ) {
+    const result: AreaMeasure = { eligible: 0, observed: 0, scoreSum: 0, coverageSum: 0, confidenceSum: 0, checkedAt: '', sources: [] };
+    const sources = new Set<string>();
+    for (const building of buildings) {
+      if (building.inapplicable?.includes(key)) continue;
+      result.eligible++;
+      const value = select(building);
+      if (!validObservation(value)) continue;
+      result.observed++;
+      result.scoreSum += value.score;
+      result.coverageSum += value.coverage;
+      result.confidenceSum += value.confidence;
+      if (value.checkedAt && (!result.checkedAt || value.checkedAt < result.checkedAt)) result.checkedAt = value.checkedAt;
+      for (const source of value.sources) sources.add(source);
+    }
+    result.sources = [...sources].sort();
+    return result;
+  }
+  const stats: AreaDiscoveryStats = { eligible: buildings.length, categories: {}, subratings: {} };
+  for (const key of DISCOVERY_CATEGORIES) {
+    const value = measure(key, building => building.categories[key]);
+    if (value.observed || value.eligible !== stats.eligible) stats.categories[key] = value;
+  }
+  for (const key of subratings) {
+    const value = measure(key, building => building.subratings?.[key]);
+    if (value.observed || value.eligible !== stats.eligible) stats.subratings[key] = value;
+  }
+  return stats;
 }
 
 export function areaDiscoveryEvidence(stats: AreaDiscoveryStats): DiscoveryEvidence {
@@ -472,7 +614,7 @@ export function areaDiscoveryEvidence(stats: AreaDiscoveryStats): DiscoveryEvide
     const result = {
       score: Math.min(100, value.scoreSum / value.observed),
       coverage: clamp(value.coverageSum / value.eligible),
-      confidence: clamp(value.confidenceSum / value.observed),
+      confidence: clamp(value.confidenceSum / value.eligible),
       checkedAt: value.checkedAt,
       sources: value.sources,
     };

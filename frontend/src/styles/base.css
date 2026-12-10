@@ -201,7 +201,8 @@ button.text-link { min-height: var(--control-height-compact); text-align: start;
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 82px; padding-block: 15px; }
 .footer-inner .brand { font-size: .96rem; color: #fff; }
 .footer-inner .brand-mark { width: 30px; height: 30px; }
-.site-footer .text-link { color: #fff; }
+.site-footer .text-link,
+.site-footer .text-link:is(:hover, :active, :focus-visible) { color: #fff; }
 
 .address-search { position: relative; min-width: 0; }
 .search-control {

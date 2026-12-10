@@ -8,7 +8,8 @@ import { validatePreferences, weightsSchema } from './preferences'
 import { cleanRecordText } from '../lib/record-text'
 import { MockHousingDataProvider } from './mock'
 import { shortlistRequest } from './shortlist'
-import { DISCOVERY_CATEGORIES } from '../../../shared/discovery'
+import { discoveryEvidenceSchema } from '../../../src/lib/discovery/model'
+import { DISCOVERY_CATEGORIES, compareBuildingRatings, rateDiscovery } from '../../../shared/discovery'
 
 const category = z.enum(categories)
 const id = z.string().min(1).max(150)
@@ -42,6 +43,7 @@ const reportSchema = z.object({
   // Malformed/unverified photo metadata must not prevent the public report loading.
   interiorPhotos: z.array(z.unknown()).optional(),
   identity, records: z.array(evidence), coverage: z.array(sourceCoverage), checkedAt: date, demo: z.boolean(),
+  discoveryEvidence: z.unknown().optional().transform(value => discoveryEvidenceSchema.safeParse(value).data),
   overallRating: z.object({
     score: z.number().min(0).max(100),
     confidence: z.number().min(0).max(1),
@@ -192,7 +194,7 @@ function mapReport(value: z.infer<typeof reportSchema>): BuildingReport {
       return [parsed.data]
     }),
     building: mapBuilding(value.identity, value.demo), checkedAt: value.checkedAt,
-    summary: null, grades, overall: null, overallRating: value.demo ? null : value.overallRating, issues, coverage,
+    summary: null, grades, overall: null, overallRating: value.demo ? null : value.overallRating, discoveryEvidence: value.discoveryEvidence, issues, coverage,
     confidence: matchLabels[value.identity.confidence],
     nearby: issues.flatMap(issue => issue.scope === 'nearby' && issue.position ?
       [{ ...issue, point: { kind: 'geographic' as const, ...issue.position } }] : []),
@@ -221,19 +223,25 @@ export class ApiHousingDataProvider implements HousingDataProvider {
     if (input.comparison.reports.every(report => report.building.sample)) {
       return new MockHousingDataProvider().explainShortlist(input, signal)
     }
-    const {ids, rankedIds, weights, situation} = shortlistRequest(input, this.scoring)
+    const {ids, rankedIds: legacyIds, weights, situation} = shortlistRequest(input, this.scoring)
+    const ratingPriorities = input.ratingPriorities
+    const current = ratingPriorities && compareBuildingRatings(input.comparison.reports.map(report => ({
+      id: report.building.id, address: report.building.address,
+      rating: rateDiscovery(report.discoveryEvidence ?? { categories: {}, warnings: [] }, ratingPriorities),
+    })))
+    const rankedIds = current ? current.ordered.map(row => row.id) : legacyIds
     const advice = await this.client.request('/ai/shortlist', shortlistAdviceSchema, {
       optionalAuth: true, authenticatedUserId: input.accountId,
-      method: 'POST', signal, body: JSON.stringify({ids, weights, situation}),
+      method: 'POST', signal, body: JSON.stringify({ids, weights, situation, ratingPriorities}),
     })
-    if (advice.status !== input.comparison.details?.status ||
+    if (advice.status !== (current ? current.status : input.comparison.details?.status) ||
       advice.rankedIds.length !== rankedIds.length || advice.rankedIds.some((id, index) => id !== rankedIds[index]) ||
       advice.buildings.length !== rankedIds.length || advice.buildings.some((building, index) => building.id !== rankedIds[index])) {
       throw new ServiceError('The shortlist changed. Refresh the comparison and try again.')
     }
     if (advice.mode === 'ai') {
       const points = {great: 2, ok: 1, poor: 0}
-      const scores = input.comparison.weighted
+      const scores = current ? current.ordered.map(row => ({ id: row.id, value: row.rating.score })) : input.comparison.weighted
       if (advice.buildings.some((building, index) => index > 0 &&
         (advice.status !== 'ranked' || scores.find(row => row.id === building.id)?.value === scores.find(row => row.id === advice.buildings[index - 1].id)?.value
           ? building.fit !== advice.buildings[index - 1].fit

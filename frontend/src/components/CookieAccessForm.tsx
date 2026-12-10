@@ -39,7 +39,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
     register: 'Save properties and sync your preferences across devices.',
     verify: 'Open the confirmation link from your email in this browser.',
     recover: 'We’ll email you a secure link to reset your password.',
-    update: 'Choose a new password for your Hearthstone Hub account.',
+    update: 'Choose a new password for your account.',
   };
   const switchUrl = (path: string) => path + '?' + new URLSearchParams({next: destination});
   useEffect(() => {
@@ -139,7 +139,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
         autoComplete={credentials ? 'username' : 'email'} placeholder="you@example.com" value={email} disabled={busy}
         autoFocus={editingEmail} onChange={event => setEmail(event.target.value)} />}
       {needsPassword && <AuthField key={mode} label={mode === 'update' ? 'New password' : 'Password'} name="password" password required
-        autoComplete={newPassword ? 'new-password' : 'current-password'} placeholder={newPassword ? 'Choose a password' : 'Enter your password'}
+        autoComplete={newPassword ? 'new-password' : 'current-password'}
         minLength={newPassword ? minPasswordLength : undefined} maxLength={newPassword ? maxPasswordBytes : 256}
         aria-describedby={newPassword ? 'auth-password-requirements' : undefined} value={password} disabled={busy}
         trailing={mode === 'login' && <button type="button" className="auth-link" disabled={busy} onClick={() => changeMode('recover')}>Forgot password?</button>}
@@ -153,7 +153,7 @@ export default function CookieAccessForm({initialMode = 'login', destination, fa
           })}
         </ul>
         <AuthField label="Confirm password" name="confirmation" password autoComplete="new-password" required maxLength={maxPasswordBytes}
-          placeholder="Enter your password again" disabled={busy} value={confirmation}
+          disabled={busy} value={confirmation}
           aria-invalid={!!confirmation && confirmation !== password && failedStatus}
           onChange={event => setConfirmation(event.target.value)} />
       </>}

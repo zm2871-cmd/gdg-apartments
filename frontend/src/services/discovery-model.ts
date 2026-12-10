@@ -1,4 +1,5 @@
-import { DISCOVERY_CATEGORIES, DISCOVERY_LABELS, assessDealbreakers, normalizeDiscoveryPreferences, rateDiscovery } from '../../../shared/discovery'
+import { DISCOVERY_CATEGORIES, DISCOVERY_LABELS, compareDiscoveryCandidates, meetsDiscoveryFilters, normalizeDiscoveryPreferences, rateDiscovery, rateDiscoveryCandidate } from '../../../shared/discovery'
+import type { BuildingReport } from '../domain'
 import type { DiscoveryCandidate, DiscoveryQuery, DiscoveryViewport, MapViewport } from './discovery'
 import { sampleBuildings } from './mock'
 
@@ -16,14 +17,8 @@ export function inBounds(candidate: DiscoveryCandidate, [west, south, east, nort
 }
 
 export function visibleCandidates(candidates: DiscoveryCandidate[], preferences: DiscoveryQuery['preferences'], minimumGrade: number, minimumConfidence: number) {
-  return candidates.map(candidate => ({
-    candidate, rating: rateDiscovery(candidate.evidence, preferences),
-    eligibility: assessDealbreakers(candidate.evidence, preferences),
-  })).filter(row => row.eligibility !== 'excluded' && row.rating.confidence >= minimumConfidence &&
-    (minimumGrade === 0 || (row.rating.score !== null && row.rating.score >= minimumGrade)))
-    .sort((a, b) => Number(a.eligibility === 'unknown') - Number(b.eligibility === 'unknown') ||
-      (b.rating.score ?? -1) - (a.rating.score ?? -1) || b.rating.coverage - a.rating.coverage ||
-      a.candidate.address.localeCompare(b.candidate.address))
+  return candidates.map(candidate => rateDiscoveryCandidate(candidate, preferences))
+    .filter(row => meetsDiscoveryFilters(row, minimumGrade, minimumConfidence)).sort(compareDiscoveryCandidates)
 }
 export type RatedCandidate = ReturnType<typeof visibleCandidates>[number]
 
@@ -38,9 +33,9 @@ export const discoverySamples: DiscoveryCandidate[] = sampleBuildings.map((build
     id: building.id, reportId: building.id, bbl: '', address: building.address, borough: building.borough,
     lng, lat, availability: 'unknown',
     evidence: { categories: Object.fromEntries(DISCOVERY_CATEGORIES.map((category, offset) => [category, score(offset)])),
-      subratings: { repairs: score(1), heat: score(2), pests: score(3), sanitation: score(4), hazards: score(5),
-        nearbyNoise: score(6), stationAccess: score(7), stationOptions: score(8), food: score(9),
-        pharmacy: score(10), parks: score(11), marketValue: score(12) },
+      subratings: { repairs: score(0), heat: score(0), pests: score(1), sanitation: score(1), hazards: score(2),
+        nearbyNoise: score(3), stationAccess: score(4), stationOptions: score(4), food: score(5),
+        pharmacy: score(5), parks: score(5), marketValue: score(6) },
       warnings: [], criticalStatus: 'clear' },
   }
 })
@@ -57,4 +52,11 @@ export function validBounds(value: MapViewport['bounds']) {
   const [west, south, east, north] = value
   return value.every(Number.isFinite) && west >= -74.4 && east <= -73.55 && south >= 40.36 && north <= 41.05 &&
     west < east && south < north
+}
+
+export function ratingForReport(report: BuildingReport, preferences: DiscoveryQuery['preferences']) {
+  const evidence = report.discoveryEvidence ?? (report.building.sample
+    ? discoverySamples.find(sample => sample.id === report.building.id)?.evidence
+    : undefined)
+  return rateDiscovery(evidence ?? { categories: {}, warnings: [] }, preferences)
 }

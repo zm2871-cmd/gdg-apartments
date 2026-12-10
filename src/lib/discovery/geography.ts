@@ -23,7 +23,10 @@ function roundRobin<T>(lists: T[][]) {
 }
 
 export function explorationOrder(candidates: DiscoveryCandidate[], preferences: DiscoveryPreferences) {
-  const scores = new Map(candidates.map(candidate => [candidate.id, rateDiscovery(candidate.evidence, preferences).score]));
+  const scores = new Map(candidates.map(candidate => {
+    const rating = rateDiscovery(candidate.evidence, preferences);
+    return [candidate.id, rating.estimated ? undefined : rating.score] as const;
+  }));
   function orderGroups(groups: Map<string, DiscoveryCandidate[]>) {
     const means = Array.from(groups, ([id, rows]) => {
       const known = rows.flatMap(row => scores.get(row.id) ?? []);

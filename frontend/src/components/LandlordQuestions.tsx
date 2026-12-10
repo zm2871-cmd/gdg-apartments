@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand'
 import { useMemo, useState } from 'react'
 import { Check, Copy, Printer, Share2 } from 'lucide-react'
 import type { BuildingReport } from '../domain'
@@ -47,6 +48,6 @@ export function LandlordQuestions({ report }: { report: BuildingReport }) {
       <button type="button" className="button secondary small" onClick={print}><Printer size={15} /> Print</button>
       <span role="status" className="landlord-status">{status}</span>
     </div>
-    <p className="print-only landlord-print-note">From public NYC records via Hearthstone Hub. Records may be late or incomplete.</p>
+    <p className="print-only landlord-print-note">From public NYC records via {BRAND.name}. Records may be late or incomplete.</p>
   </section>
 }

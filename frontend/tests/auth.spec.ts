@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-const authOrigin = 'https://auth.hearthstone.test'
+const authOrigin = 'https://auth.nyc-insight.test'
 const users = {
   alice: { id: '00000000-0000-4000-a000-000000000001', email: 'alice@example.test', name: 'Alice Renter' },
   bob: { id: '00000000-0000-4000-a000-000000000002', email: 'bob@example.test', name: 'Bob Renter' },
@@ -212,7 +212,7 @@ test('token refresh and user updates refresh the account UI through SDK auth eve
   await page.evaluate(async () => {
     const modulePath = '/src/lib/supabase.ts'
     const { getSupabase } = await import(modulePath)
-    const { client } = getSupabase({ VITE_SUPABASE_URL: 'https://auth.hearthstone.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' })
+    const { client } = getSupabase({ VITE_SUPABASE_URL: 'https://auth.nyc-insight.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' })
     const { error } = await client.auth.refreshSession()
     if (error) throw error
   })
@@ -221,7 +221,7 @@ test('token refresh and user updates refresh the account UI through SDK auth eve
   await page.evaluate(async () => {
     const modulePath = '/src/lib/supabase.ts'
     const { getSupabase } = await import(modulePath)
-    const { client } = getSupabase({ VITE_SUPABASE_URL: 'https://auth.hearthstone.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' })
+    const { client } = getSupabase({ VITE_SUPABASE_URL: 'https://auth.nyc-insight.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' })
     const { error } = await client.auth.updateUser({ data: { full_name: 'Alice Updated' } })
     if (error) throw error
   })

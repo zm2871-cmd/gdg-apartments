@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DISCOVERY_CATEGORIES, assessDealbreakers, normalizeDiscoveryPreferences,
+  DISCOVERY_CATEGORIES, confidenceLabel, assessDealbreakers, normalizeDiscoveryPreferences,
   rateDiscovery, reportDiscoveryEvidence, standardAndPersonalRatings,
   type DiscoveryCategory, type DiscoveryPreferences,
 } from '../../shared/discovery';
@@ -50,22 +50,50 @@ describe('discovery preferences', () => {
     const evidence = reportDiscoveryEvidence(report([violation()]));
     const { standard, personal: tailored } = standardAndPersonalRatings(evidence, personal('safety'));
     expect(standard).toEqual(rateDiscovery(evidence));
-    expect(standard.grade).toBe('N/A');
+    expect(standard.estimated).toBe(false);
+    expect(standard.score).toBeGreaterThan(tailored.score);
     expect(tailored.score).toBe(evidence.categories.safety?.score);
     expect(tailored.grade).not.toBe('N/A');
   });
 });
 
 describe('discovery report evidence', () => {
-  it('abstains with empty, synthetic or invalid snapshots', () => {
-    for (const input of [report(), report([violation()], { demo: true }), report([violation()], { checkedAt: 'invalid' })]) {
-      const evidence = reportDiscoveryEvidence(input);
-      expect(evidence.categories).toEqual({});
-      expect(rateDiscovery(evidence)).toMatchObject({ score: null, grade: 'N/A', coverage: 0 });
+  it('distinguishes a completed zero-violation query from unavailable data', () => {
+    const good: Coverage = { source: violations, checkedAt: snapshot, status: 'ok', count: 0 };
+    const scored = rateDiscovery(reportDiscoveryEvidence(report([], { coverage: [good] })), personal('safety'));
+    expect(scored).toMatchObject({ score: 100, grade: 'A', confidence: 1, estimated: false });
+    for (const status of ['error', 'unmatched', 'truncated', 'stale'] as const) {
+      const result = rateDiscovery(reportDiscoveryEvidence(report([], { coverage: [{ ...good, status }] })), personal('safety'));
+      expect(result).toMatchObject({ score: 75, grade: 'C', confidence: 0, estimated: true, estimateScope: 'baseline' });
+    }
+    for (const input of [report([], { coverage: [] }), report([violation()], { demo: true }), report([violation()], { checkedAt: 'invalid' })]) {
+      expect(rateDiscovery(reportDiscoveryEvidence(input))).toMatchObject({ score: 75, grade: 'C', coverage: 0, estimated: true });
     }
   });
 
-  it('rates a report when the observed incident categories meet the standard coverage and confidence thresholds', () => {
+  it('keeps missing applicable weight in confidence and redistributes score weight', () => {
+    const heat = { score: 30, coverage: .5, confidence: .5, checkedAt: snapshot, sources: [violations] };
+    const evidence = { categories: {}, subratings: { heat }, warnings: [] };
+    expect(rateDiscovery(evidence)).toMatchObject({ score: 30, grade: 'F', confidence: .05, estimated: false });
+    expect(rateDiscovery({ ...evidence, inapplicable: ['repairs', 'health'] }).confidence).toBeCloseTo(.125);
+    expect(rateDiscovery(evidence, { mode: 'advanced', subweights: { repairs: 0, heat: 3 } }).confidence).toBeCloseTo(.1);
+  });
+
+  it('uses the first weighted comparable scope before the neutral fallback', () => {
+    const observation = { score: 61, confidence: .5, coverage: 1, checkedAt: snapshot, sources: [violations] };
+    const estimated = rateDiscovery({ categories: {}, warnings: [], comparables: [
+      { scope: 'local', categories: { noise: observation } },
+      { scope: 'borough', categories: { safety: observation } },
+    ] }, personal('safety'));
+    expect(estimated).toMatchObject({ estimateScope: 'borough', score: 61, grade: 'D', confidence: 0, categories: {} });
+  });
+
+  it('classifies confidence at every published boundary', () => {
+    expect([0, .01, .25, .5, .75, .9, 1].map(confidenceLabel))
+      .toEqual(['Estimated only', 'Very low', 'Low', 'Moderate', 'High', 'Very high', 'Very high']);
+  });
+
+  it('rates a report using available incident categories', () => {
     const records = [
       violation(),
       violation({ id: 'violations:2', externalId: '2', category: 'maintenance', description: 'Damaged plumbing' }),
@@ -74,7 +102,7 @@ describe('discovery report evidence', () => {
       complaint('4', { source: noise, category: 'noise', scope: 'nearby' }),
     ];
     const rating = rateDiscovery(reportDiscoveryEvidence(report(records)));
-    expect(rating.coverage).toBeCloseTo(.7);
+    expect(rating.coverage).toBeCloseTo(.675);
     expect(rating.partial).toBe(true);
     expect(rating.grade).not.toBe('N/A');
     expect(rating.categories.affordability).toBeUndefined();
@@ -124,23 +152,27 @@ describe('discovery report evidence', () => {
     const evidence = reportDiscoveryEvidence(report([inspection, sanitation, nearby]));
     expect(evidence.subratings?.pests?.score).toBe(100);
     expect(evidence.subratings?.sanitation?.score).toBeLessThan(100);
-    expect(evidence.subratings?.repairs).toBeUndefined();
+    expect(evidence.subratings?.repairs?.score).toBe(100);
     expect(evidence.subratings?.nearbyNoise?.score).toBeCloseTo(100 * Math.exp(-.16 * .25 / 12));
-    expect(rateDiscovery(evidence, personal('noise')).grade).toBe('N/A');
-    expect(reportDiscoveryEvidence(report([{ ...nearby, scope: 'building' }])).categories).toEqual({});
+    expect(rateDiscovery(evidence, personal('noise')).grade).toBe('A');
+    expect(reportDiscoveryEvidence(report([{ ...nearby, scope: 'building' }])).categories.noise).toBeUndefined();
   });
 
-  it('keeps supported provenance and withholds a grade when source coverage is insufficient', () => {
-    const earlier = '2026-12-03T16:00:00.000Z';
-    for (const status of ['unmatched', 'truncated', 'error', 'stale'] as const) {
-      const coverage: Coverage[] = [{ source: violations, checkedAt: snapshot, status, count: 1 },
-        { source: requests, checkedAt: earlier, status: 'ok', count: 1 }];
-      const evidence = reportDiscoveryEvidence(report([violation(), complaint('2')], { coverage }));
-      expect(evidence.subratings?.heat).toMatchObject({ sources: [requests], checkedAt: earlier, coverage: .5, confidence: .25 });
-      expect(evidence.subratings?.hazards).toBeUndefined();
-      expect(evidence.warnings).toHaveLength(1);
-      expect(rateDiscovery(evidence, personal('maintenance')).grade).toBe('N/A');
-    }
+  it('uses observed partial records and discounts stale or truncated coverage', () => {
+    const earlier = '2026-06-06T17:00:00.000Z';
+    const heat = (status: Coverage['status'], checkedAt: string, periodStart?: string) => reportDiscoveryEvidence(
+      report([violation()], { coverage: [{ source: violations, checkedAt, periodStart, status, count: 1 }] }),
+    ).subratings!.heat;
+    const fresh = heat('ok', snapshot)!;
+    expect(heat('error', snapshot)).toBeUndefined();
+    expect(heat('unmatched', snapshot)).toBeUndefined();
+    expect(heat('stale', earlier)).toMatchObject({ score: fresh.score, coverage: .5, confidence: .25 });
+    expect(heat('truncated', snapshot)).toMatchObject({ score: fresh.score, coverage: .25, confidence: .25 });
+    expect(heat('ok', snapshot, earlier)!.confidence).toBeLessThan(fresh.confidence);
+    const conflicting = reportDiscoveryEvidence(report([violation(), violation({ status: 'Closed' })]));
+    const uncontested = reportDiscoveryEvidence(report([violation()]));
+    expect(conflicting.subratings?.hazards?.score).toEqual(uncontested.subratings?.hazards?.score);
+    expect(conflicting.subratings?.hazards?.confidence).toBeLessThan(uncontested.subratings!.hazards!.confidence);
   });
 
   it('withholds building rates without a confirmed single-building denominator and keeps noise independent', () => {
@@ -148,7 +180,8 @@ describe('discovery report evidence', () => {
     const baseline = report([violation(), nearby]);
     for (const patch of [{ lotUnits: undefined }, { lotUnits: 0 }, { lotUnits: Infinity }, { lotBuildings: 2 }]) {
       const evidence = reportDiscoveryEvidence({ ...baseline, identity: { ...baseline.identity, ...patch } });
-      expect(Object.keys(evidence.categories)).toEqual(['noise']);
+      expect(evidence.subratings?.hazards).toBeUndefined();
+      expect(evidence.categories.noise).toBeDefined();
       expect(evidence.warnings.map(w => w.id)).toEqual(['violations:1']);
     }
     const ambiguous = reportDiscoveryEvidence({ ...baseline, identity: { ...baseline.identity, confidence: 'ambiguous' } });
@@ -178,7 +211,8 @@ describe('discovery report evidence', () => {
   it('excludes invalid dates, future instants and future NYC floating times from scores and warnings', () => {
     for (const date of ['invalid', '2026-02-30', '2026-03-08T02:30:00', '2026-12-03T17:00:01Z', '2026-12-03T12:00:01']) {
       const evidence = reportDiscoveryEvidence(report([violation({ date })]));
-      expect(evidence.subratings).toEqual({});
+      expect(evidence.subratings?.hazards).toBeUndefined();
+      expect(evidence.subratings?.heat?.sources).not.toContain(violations);
       expect(evidence.warnings).toEqual([]);
     }
   });

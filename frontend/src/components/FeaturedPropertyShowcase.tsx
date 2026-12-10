@@ -1,3 +1,4 @@
+import { RatingMetrics } from './OverallRating'
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, RotateCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -11,7 +12,6 @@ function dailyProperty(count: number, now = Date.now()) {
   const day = Math.floor((now - rotationStart) / dayMs)
   return count ? ((day % count) + count) % count : 0
 }
-const match = { building: 'Building-level match', tax_lot: 'Tax-lot match', unverified: 'Address match unverified', ambiguous: 'Multiple buildings on lot' }
 
 function ModelPoster({ footprint }: { footprint: Footprint | null }) {
   if (!footprint) return <div className="model-poster" aria-hidden="true"><span /><span /><span /></div>
@@ -35,6 +35,7 @@ export function FeaturedPropertyShowcase({ properties, preferences, liveReports 
 }) {
   const headingId = useId()
   const section = useRef<HTMLElement>(null)
+  const shownDay = useRef(Math.floor(Date.now() / dayMs))
   const [index, setIndex] = useState(() => dailyProperty(properties.length))
   const [turn, setTurn] = useState(0)
   const [playing, setPlaying] = useState(true)
@@ -79,7 +80,11 @@ export function FeaturedPropertyShowcase({ properties, preferences, liveReports 
     let timer: number
     function syncDailyProperty() {
       const now = Date.now()
-      setIndex(dailyProperty(properties.length, now))
+      const day = Math.floor(now / dayMs)
+      if (shownDay.current !== day) {
+        shownDay.current = day
+        setIndex(dailyProperty(properties.length, now))
+      }
       timer = window.setTimeout(syncDailyProperty, dayMs - (now % dayMs))
     }
     syncDailyProperty()
@@ -87,11 +92,10 @@ export function FeaturedPropertyShowcase({ properties, preferences, liveReports 
   }, [automatic, properties.length])
 
   if (!property) return null
-  const { identity, footprint, neighborhood, evidence, checkedAt, coverage } = property
+  const { identity, footprint, neighborhood, evidence, checkedAt } = property
   const title = property.address.toLowerCase().replace(/\b[a-z]/g, char => char.toUpperCase())
   const rating = rateDiscovery(evidence, preferences)
   const scores = DISCOVERY_CATEGORIES.flatMap(key => rating.categories[key] ? [{ key, value: rating.categories[key]!.score }] : [])
-  const usable = coverage.filter(source => source.status === 'ok' || source.status === 'truncated').length
   const formatted = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }).format(new Date(checkedAt))
 
   function move(step: number) {
@@ -107,11 +111,15 @@ export function FeaturedPropertyShowcase({ properties, preferences, liveReports 
   }
 
   return <section className="property-showcase" aria-labelledby={headingId} ref={section}
-    onFocusCapture={() => setFocused(true)} onBlurCapture={event => {
+    onFocusCapture={event => setFocused(!(event.target instanceof Element && event.target.closest('[data-showcase-playback]')))} onBlurCapture={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
-    }} onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={() => setHovered(false)}>
+    }} onPointerOver={event => {
+      if (event.pointerType === 'mouse' && event.target instanceof Element) {
+        setHovered(!event.target.closest('[data-showcase-playback]'))
+      }
+    }} onPointerLeave={() => setHovered(false)}>
     <div className="showcase-topline"><span className="eyebrow">Featured NYC buildings</span>
-      <span className="showcase-count">{index + 1} / {properties.length}</span></div>
+</div>
     <div className="showcase-stage">
       {mounted && !modelUnavailable ? <Suspense fallback={<ModelPoster footprint={footprint} />}><PropertyModel key={identity.id} footprint={footprint}
         animate={automatic} turn={turn} onInteract={() => setPlaying(false)} onUnavailable={disableModel} /></Suspense> : <ModelPoster footprint={footprint} />}
@@ -123,12 +131,12 @@ export function FeaturedPropertyShowcase({ properties, preferences, liveReports 
     </div>
     <div className="showcase-data" key={identity.id}>
       <div className="showcase-address"><div><h2 id={headingId}>{title}</h2><p>{neighborhood}, {identity.borough}</p></div>
-        {rating.score !== null && <span className="showcase-score" aria-label={`Personalized discovery rating ${Math.round(rating.score)} out of 100`}>{Math.round(rating.score)}<small>/100</small></span>}</div>
-      <p className="showcase-confidence">{match[identity.confidence]} · {usable}/{coverage.length} sources usable
-        {scores.length > 0 && ` · ${Math.round(rating.confidence * 100)}% rating confidence`}</p>
-      {scores.length ? <ul className="showcase-ratings" aria-label="Available discovery ratings">
-        {scores.map(({ key, value }) => <li key={key}><span>{DISCOVERY_LABELS[key]}</span><strong key={Math.round(value)}>{Math.round(value)}<small>/100</small></strong></li>)}
-      </ul> : <p className="showcase-rating-empty">Available records support a report. There’s insufficient evidence for a discovery rating.</p>}
+      </div>
+      <RatingMetrics rating={rating} />
+      {scores.length > 0 && <details><summary>Rating evidence</summary>
+        <ul className="showcase-ratings">{scores.map(({ key, value }) =>
+          <li key={key}><span>{DISCOVERY_LABELS[key]}</span><strong>{Math.floor(value)}<small>/100</small></strong></li>)}</ul>
+      </details>}
       <div className="showcase-report"><span>Snapshot · {formatted}</span>
         <Link className="text-link" to={liveReports ? '/building/' + encodeURIComponent(identity.id) : '/how-it-works'}>
           {liveReports ? 'Read the full report' : 'How reports work'} <ArrowRight size={15} aria-hidden="true" />
@@ -136,7 +144,7 @@ export function FeaturedPropertyShowcase({ properties, preferences, liveReports 
     </div>
     <div className="showcase-controls" role="group" aria-label="Featured property controls">
       <button type="button" className="button icon showcase-icon" aria-label="Previous property" onClick={() => move(-1)}><ArrowLeft size={18} aria-hidden="true" /></button>
-      {!reduced && <button type="button" className="button icon showcase-icon" aria-pressed={!playing}
+      {!reduced && <button type="button" className="button icon showcase-icon" data-showcase-playback
         aria-label={playing ? 'Pause showcase' : 'Play showcase'} onClick={() => setPlaying(previous => !previous)}>
         {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
       </button>}

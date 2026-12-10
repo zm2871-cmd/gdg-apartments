@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { identitySchema, type Identity } from '../domain';
 import { officialFetch, numeric } from '../nyc/client';
+import { plutoCount } from '../nyc/sources';
 import { boundsSchema, boroughCodes, type Bounds, type BoroughCode, type Neighborhood } from './model';
 import { ExpiringCache, SharedOperations } from './operations';
 
@@ -21,19 +22,21 @@ async function rows(dataset: '64uk-42ks' | 'hm78-6dwm', query: Record<string, st
 }
 
 const bblValue = (raw: unknown) => String(raw ?? '').replace(/\.0+$/, '');
+const hasBuilding = '(numbldgs > 0 OR unitsres > 0)';
 const fields = 'borough,bbl,address,latitude,longitude,unitsres,numbldgs,bct2020';
 function parseLot(row: Record<string, unknown>): Lot[] {
   const bbl = bblValue(row.bbl);
   const borough = typeof row.borough === 'string' && Object.hasOwn(boroughCodes, row.borough)
     ? boroughCodes[row.borough as BoroughCode] : undefined;
   const address = typeof row.address === 'string' ? row.address.trim() : '';
-  const residentialUnits = Number(row.unitsres);
-  if (!/^[1-5]\d{9}$/.test(bbl) || !borough || !address || !Number.isSafeInteger(residentialUnits) || residentialUnits <= 0) return [];
+  const residentialUnits = plutoCount(row.unitsres);
+  const buildingCount = plutoCount(row.numbldgs);
+  if (!/^[1-5]\d{9}$/.test(bbl) || !borough || !address || (!(residentialUnits ?? 0) && !(buildingCount ?? 0))) return [];
   const identity = identitySchema.safeParse({
     id: 'nyc-' + createHash('sha256').update('pluto:' + bbl).digest('hex').slice(0, 24),
     address: address + ', ' + borough + ', NY', borough, bbl,
     lat: Number(row.latitude), lng: Number(row.longitude), confidence: 'tax_lot',
-    lotUnits: residentialUnits, lotBuildings: Number(row.numbldgs) || undefined,
+    lotUnits: residentialUnits, lotBuildings: buildingCount,
   });
   if (!identity.success) return [];
   return [{ identity: identity.data, tract: bblValue(row.bct2020) }];
@@ -55,14 +58,14 @@ export async function lotsIn(bounds: Bounds, limit: number, signal: AbortSignal,
   const [west, south, east, north] = boundsSchema.parse(bounds);
   const boroughFilter = borough && Object.hasOwn(boroughCodes, borough) ? ` AND borough='${borough}'` : '';
   const tractFilter = tracts?.length ? ' AND bct2020 in (' + tracts.map(value => "'" + numeric(value) + "'").join(',') + ')' : '';
-  const where = `latitude between ${south} and ${north} AND longitude between ${west} and ${east} AND unitsres > 0 AND address IS NOT NULL` + boroughFilter + tractFilter;
+  const where = `latitude between ${south} and ${north} AND longitude between ${west} and ${east} AND ${hasBuilding} AND address IS NOT NULL` + boroughFilter + tractFilter;
   const size = Math.max(1, Math.min(140, Math.floor(limit)));
   return getLots(JSON.stringify([where, size]), {$where: where, $limit: String(size), $order: 'bbl'}, signal, charge);
 }
 
 export async function lotByBbl(bbl: string, signal: AbortSignal, charge: Charge) {
   if (!/^[1-5]\d{9}$/.test(bbl)) return null;
-  return (await getLots('bbl:' + bbl, {$where: `bbl=${bbl} AND unitsres > 0`, $limit: '1'}, signal, charge))[0] ?? null;
+  return (await getLots('bbl:' + bbl, {$where: `bbl=${bbl} AND ${hasBuilding}`, $limit: '1'}, signal, charge))[0] ?? null;
 }
 
 export async function tractNeighborhoods(signal: AbortSignal, charge: Charge) {

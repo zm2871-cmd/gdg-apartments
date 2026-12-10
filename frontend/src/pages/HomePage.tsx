@@ -1,4 +1,5 @@
-import { ArrowRight, ClipboardList, GitCompareArrows, MapPin, Search, ShieldCheck } from 'lucide-react'
+import { BRAND } from '../../../shared/brand'
+import { ArrowRight, MapPin, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useWorkspace } from '../app/workspace'
 import { AddressSearch } from '../components/AddressSearch'
@@ -7,12 +8,14 @@ import { FeaturedPropertyShowcase } from '../components/FeaturedPropertyShowcase
 import { StreetScene } from '../components/StreetScene'
 import { categoryIcons } from '../components/Grades'
 import { categories, categoryLabels } from '../domain'
-import { DISCOVERY_LABELS, rateDiscovery } from '../../../shared/discovery'
+import { DISCOVERY_LABELS, DISCOVERY_VERSION, rateDiscovery } from '../../../shared/discovery'
 import featured from '../../../shared/featured-properties.json'
 import type { FeaturedProperty } from '../../../shared/featured-types'
 import '../styles/showcase.css'
 
-const properties = featured as unknown as readonly FeaturedProperty[]
+const properties = (featured as unknown as readonly FeaturedProperty[]).map(property =>
+  property.scoringVersion === DISCOVERY_VERSION ? property : { ...property, evidence: { categories: {}, warnings: [] } },
+)
 const featuredComparison = properties.slice(0, 2)
 const exampleNotes = ['Housing code violations', 'Reported outages', 'Inspection concerns', 'Filing history', 'Complaints on the block']
 
@@ -28,9 +31,9 @@ export function HomePage() {
       <div className="container hero-grid">
         <div className="hero-copy">
           <p className="eyebrow"><MapPin size={15} /> NYC apartment research · all five boroughs</p>
-          <h1>Know the building <span>before you sign</span> the lease.</h1>
+          <h1>{BRAND.tagline}</h1>
           <p className="hero-description">Explore NYC building records, neighborhood conditions, and potential apartment concerns before deciding where to live.</p>
-          <AddressSearch onSearch={query => navigate('/search?q=' + encodeURIComponent(query))}
+          <AddressSearch placeholder="e.g. 150 W 10th St" onSearch={query => navigate('/search?q=' + encodeURIComponent(query))}
             onChoose={async (building, signal) => {
               const resolved = await housing.resolveBuilding(building, signal)
               signal.throwIfAborted()
@@ -40,14 +43,6 @@ export function HomePage() {
           {mock && <p className="hero-example">Try a sample address <Link to="/search?q=123%20Example%20Street">123 Example Street <ArrowRight size={15} /></Link></p>}
         </div>
         <FeaturedPropertyShowcase properties={properties} preferences={preferences} liveReports={!mock} />
-      </div>
-    </section>
-    <section className="container home-section home-reveal">
-      <div className="section-heading"><h2>From address to a closer look</h2><p>See what’s been recorded, then bring better questions to your next viewing.</p></div>
-      <div className="home-steps">
-        <article className="panel"><Search size={24} /><h3>Find a building</h3><p>Enter an NYC address.</p></article>
-        <article className="panel"><ClipboardList size={24} /><h3>Read the records</h3><p>Check records and sources.</p></article>
-        <article className="panel"><GitCompareArrows size={24} /><h3>Compare your shortlist</h3><p>Compare up to three buildings.</p></article>
       </div>
     </section>
     <section className="container home-section home-method home-reveal">
@@ -60,12 +55,12 @@ export function HomePage() {
       </div>
       <div className="method-copy">
         <ShieldCheck size={26} /><h3>About the grades</h3>
-        <p>Grades compare recorded issues when enough data is available.</p>
+        <p>Every building has a rating and a separate evidence confidence level.</p>
         <p>Records may be late, incomplete, or cover a whole tax lot. Check sources and ask management about unresolved issues.</p>
         <Link to="/how-it-works" className="text-link">How grades work <ArrowRight size={16} /></Link>
       </div>
     </section>
-    <section className="container home-section">
+    <section className="container home-section home-reveal">
       <div className="compare-callout">
         <div className="compare-callout-copy"><h2>See how two buildings compare</h2>
           <p>Check repairs, noise, and other categories across your shortlist.</p>

@@ -1,5 +1,6 @@
 import { compareSchema, type Report } from '@/lib/domain';
 import { getProtectedReports, reportIdSchema } from '@/lib/reports';
+import { reportRatingPayload } from '@/lib/discovery/ratings';
 import { compare } from '@/lib/scoring';
 import { failure, guard, json, readJson, ServiceError } from '@/lib/security';
 
@@ -13,7 +14,8 @@ export async function POST(req: Request) {
     }
     const reports = await getProtectedReports(req, ids);
     if (reports.some(report => !report)) throw new Error('NOT_FOUND');
-    return json({ reports, ...compare(reports as Report[], input.weights) });
+    const loaded = reports as Report[];
+    return json({ reports: loaded.map(report => reportRatingPayload(report)), ...compare(loaded, input.weights) });
   } catch (error) {
     return failure(error);
   }

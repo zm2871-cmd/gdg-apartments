@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand'
 import { useEffect, useRef, useState } from 'react'
 import { Bookmark, ChevronRight, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -7,10 +8,10 @@ import { safeDestination } from '../app/authNavigation'
 import { useDiscoveryPreferences } from '../app/discoveryPreferences'
 import { AccountMenu } from './AccountMenu'
 import { AddressSearch } from './AddressSearch'
-import { Skyline, WaterTowerIcon } from './Skyline'
+import { Skyline, InsightIcon } from './Skyline'
 
 export function Brand() {
-  return <Link className="brand" to="/"><span className="brand-mark"><WaterTowerIcon size={19} /></span>Hearthstone Hub</Link>
+  return <Link className="brand" to="/"><span className="brand-mark"><InsightIcon size={19} /></span>{BRAND.name}</Link>
 }
 
 export function Layout() {
@@ -54,7 +55,7 @@ export function Layout() {
           </>}
         </nav>
         {report && <div className="header-search">
-          <AddressSearch compact label="Search another address" onSearch={query => navigate('/search?q=' + encodeURIComponent(query))}
+          <AddressSearch compact label="Search another address" placeholder="e.g. 150 W 10th St" onSearch={query => navigate('/search?q=' + encodeURIComponent(query))}
             onChoose={async (building, signal) => {
               const resolved = await housing.resolveBuilding(building, signal)
               signal.throwIfAborted()

@@ -3,7 +3,7 @@ import { geocode, reconcile } from '../src/lib/nyc/geocode';
 import { adapters } from '../src/lib/nyc/adapters';
 import { officialFetch } from '../src/lib/nyc/client';
 import { score } from '../src/lib/scoring';
-import { reportDiscoveryEvidence } from '../shared/discovery';
+import { DISCOVERY_VERSION, reportDiscoveryEvidence } from '../shared/discovery';
 import type { Identity, Report } from '../src/lib/domain';
 import type { Footprint, FeaturedProperty } from '../shared/featured-types';
 
@@ -60,7 +60,7 @@ async function featuredProperty({ address, borough }: typeof addresses[number]):
   const report: Report = { identity, checkedAt, coverage, records, demo: false, scores: score(records) };
   const evidence = reportDiscoveryEvidence(report);
   return { identity, neighborhood: source.neighbourhood, address, checkedAt, footprint: shape,
-    coverage: coverage.map(({ source, status }) => ({ source, status })), evidence: { ...evidence, warnings: [] } };
+    coverage: coverage.map(({ source, status }) => ({ source, status })), scoringVersion: DISCOVERY_VERSION, evidence: { ...evidence, warnings: [] } };
 }
 
 async function main() {

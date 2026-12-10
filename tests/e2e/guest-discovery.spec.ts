@@ -1,11 +1,11 @@
 import {expect,test} from '@playwright/test';
 import featured from '../../shared/featured-properties.json';
 
-test('the embedded Hearthstone frontend serves guest Map, Discover, and Saved pages', async ({page}) => {
+test('the embedded NYC Insight frontend serves guest Map, Discover, and Saved pages', async ({page}) => {
   await page.route('**/api/discovery/viewport?**', route => route.fulfill({json:{areas:[],candidates:[],limited:false}}));
   await page.route('**/api/discovery/areas', route => route.fulfill({json:{areas:[]}}));
   await page.goto('/');
-  await expect(page.getByRole('link',{name:'Hearthstone Hub'}).first()).toBeVisible();
+  await expect(page.getByRole('link',{name:'NYC Insight'}).first()).toBeVisible();
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Discover',exact:true}).click();
   await expect(page).toHaveURL(/\/discover/);
   await expect(page.getByRole('heading',{level:1})).toHaveText('Find NYC buildings that fit your priorities');
@@ -146,6 +146,7 @@ for (const width of [1440, 390]) {
     await page.emulateMedia({reducedMotion: 'reduce'});
     const id = 'nyc-123456789012345678901234';
     let verified = true;
+    const checkedAt = '2026-12-01T00:00:00.000Z';
     await page.route('**/api/account', route => route.fulfill({status: 401, json: {error: {message: 'Sign in required'}}}));
     await page.route('**/api/buildings/' + id + '/landlord', route => route.fulfill({json: {
       registered: false, checkedAt: '2026-12-01', sources: [],
@@ -154,9 +155,12 @@ for (const width of [1440, 390]) {
       identity: {id, address: '120 Broadway, Manhattan, NY', borough: 'Manhattan',
         lat: 40.708, lng: -74.01, confidence: verified ? 'building' : 'tax_lot'},
       checkedAt: '2026-12-01', demo: false, records: [], coverage: [], scores: [],
-      overallRating: verified ? {score: 84.3, confidence: 0.86, categories: [
-        {category: 'maintenance', score: 94}, {category: 'safety', score: 72},
-      ]} : null,
+      discoveryEvidence: {
+        warnings: [], categories: verified ? {
+          maintenance: {score: 94, confidence: .9, coverage: 1, checkedAt, sources: ['HPD']},
+          safety: {score: 72, confidence: .8, coverage: 1, checkedAt, sources: ['HPD']},
+        } : {},
+      },
     }}));
     await page.route('https://www.google.com/maps/embed/v1/streetview?**', route =>
       route.fulfill({status: 503, contentType: 'text/html', body: '<p>Street View provider unavailable</p>'}));
@@ -164,15 +168,12 @@ for (const width of [1440, 390]) {
 
     const rating = page.getByRole('region', {name: 'Overall rating'});
     await expect(rating.getByRole('img', {name: 'Grade B'})).toBeVisible();
-    await expect(rating).toContainText('84 / 100');
-    await expect(rating).toContainText('86% confidence');
-    await expect(rating).toContainText('StrongestMaintenance');
-    await expect(rating).toContainText('WeakestSafety');
+    await expect(rating).toContainText('83 / 100');
+    await expect(rating).toContainText('34% confidence');
+    await rating.getByText('Rating evidence').click();
+    await expect(rating.getByText('94/100 · HPD')).toBeVisible();
+    await expect(rating.getByText('72/100 · HPD')).toBeVisible();
     await expect(page.getByRole('heading', {name: 'What’s nearby?'})).toBeVisible();
-    expect(await rating.evaluate(element => [
-      element.previousElementSibling?.querySelector('h2')?.textContent,
-      element.nextElementSibling?.querySelector('h2')?.textContent,
-    ])).toEqual(['What’s nearby?', 'Who runs this building?']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     const imagery = page.getByRole('region', {name: 'Street-level view'});
@@ -193,10 +194,47 @@ for (const width of [1440, 390]) {
 
     verified = false;
     await page.reload();
-    await expect(rating).toContainText('Unrated.');
-    await expect(rating.getByRole('img')).toHaveCount(0);
+    await expect(rating).toContainText('75 / 100');
+    await expect(rating).toContainText('0% confidence · Estimated only');
+    await expect(rating.getByRole('img', {name: 'Grade C'})).toBeVisible();
     await expect(imagery.locator('iframe')).toHaveCount(0);
     await expect(imagery.getByText(/building location is approximate/)).toBeVisible();
     await expect(streetView).toBeVisible();
   });
 }
+
+test('live Compare and its assistant use the same building-rating order', async ({ page }) => {
+  const ids = ['nyc-000000000000000000000001', 'nyc-000000000000000000000002'];
+  const checkedAt = '2026-12-10T12:00:00.000Z';
+  await page.route('**/api/account', route => route.fulfill({ status: 401, json: { error: { message: 'Sign in required' } } }));
+  await page.route('**/api/compare', route => route.fulfill({ json: {
+    reports: ids.map((id, index) => ({
+      identity: { id, address: index ? '2 Second Street' : '1 First Street', borough: 'Queens',
+        lat: 40.71, lng: -73.91, confidence: 'building' },
+      checkedAt, demo: false, records: [], coverage: [], scores: [],
+      discoveryEvidence: { warnings: [], categories: {
+        safety: { score: index ? 70 : 90, coverage: 1, confidence: .75, checkedAt, sources: ['HPD'] },
+      } },
+    })),
+    method: 'relative_shortlist', common: [], missing: [],
+    ranked: ids.map((id, index) => ({ id, value: 1 - index })),
+    details: { status: 'ranked', reason: 'Legacy burden order', categories: [] },
+  } }));
+  await page.route('**/api/ai/shortlist', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ ids, ratingPriorities: { mode: 'default' } });
+    return route.fulfill({ json: {
+      mode: 'fallback', status: 'ranked', rankedIds: ids, checkedAt,
+      summary: 'Buildings are ordered by your evidence-based NYC Insight ratings.',
+      buildings: ids.map((id, index) => ({ id, fit: null, reasons: [`Rating ${index ? 70 : 90}/100.`] })),
+      dataGaps: [], watchOuts: [],
+    } });
+  });
+  await page.goto('/compare?' + new URLSearchParams({ ids: ids.join(',') }));
+  const first = page.locator('.compare-building').first();
+  await expect(first.getByRole('heading')).toHaveText('1 First Street');
+  await expect(first.getByRole('img', { name: 'Grade A' })).toBeVisible();
+  await expect(first.getByText('Shortlist grade')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Shortlist assistant', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask about this shortlist', exact: true }).click();
+  await expect(page.locator('.shortlist-advice-card').first()).toContainText('1 First Street');
+});

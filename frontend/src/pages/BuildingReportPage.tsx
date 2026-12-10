@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useRequest } from '../app/useRequest'
 import { useWorkspace } from '../app/workspace'
 import { AssistantPanel } from '../components/AssistantPanel'
-import { DiscoveryPriorityReminder, RecentDiscoveryRating } from '../components/DiscoveryPriorityReminder'
+import { DiscoveryPriorityReminder } from '../components/DiscoveryPriorityReminder'
 import { GradeRows, SourceLabel } from '../components/Grades'
 import { RecentIssues } from '../components/RecentIssues'
 import { BuildingActions, EmptyState, ErrorPanel, Skeleton } from '../components/ui'
@@ -63,14 +63,12 @@ function Report({ report }: { report: BuildingReport }) {
       </div>
       <BuildingActions building={building} />
     </div>
-    <DiscoveryPriorityReminder context="report" />
-    <RecentDiscoveryRating reportId={building.id} mock={housing.mode === 'mock'} />
+    <OverallRating report={report} />
+    <DiscoveryPriorityReminder />
     <AtAGlance report={report} />
     <div className="report-grid">
       <section className="panel grades-panel" aria-labelledby="grades-title">
-        <div className="panel-heading"><h2 id="grades-title">Building grades</h2>
-          <span>{building.sample ? 'Sample building evaluation' : report.confidence}</span></div>
-        <p className="section-intro">Select a category to see records.</p>
+        <div className="panel-heading"><h2 id="grades-title">Building records</h2></div>
         <GradeRows grades={grades} issues={issues} checkedAt={checkedAt} selected={openCategory} onSelect={setOpenCategory} />
         <p className="grade-footnote"><Info size={15} /> Grades depend on available records. Complaints may be unverified.</p>
       </section>
@@ -79,7 +77,6 @@ function Report({ report }: { report: BuildingReport }) {
           <NeighborhoodMap building={building} markers={nearby}
             noiseUnavailable={grades.find(grade => grade.category === 'noise')?.coverage === 'unavailable'} />
         </Suspense>
-        <OverallRating report={report} />
         <LandlordPanel building={building} />
         <BuildingImagery key={building.id} building={building} />
         <InteriorGallery key={building.id + '-photos'} photos={report.interiorPhotos} />

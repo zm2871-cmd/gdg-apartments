@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('searches, opens a report, expands grade evidence, and filters the map', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Know the building before you sign the lease.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Every address. A clearer picture.' })).toBeVisible()
   const input = page.getByRole('combobox', { name: 'NYC address' })
   await input.fill('123 Example')
   await expect(page.getByRole('option', { name: /123 Example Street/ })).toBeVisible()
@@ -79,7 +79,7 @@ test('shows missing information and handles mobile navigation without horizontal
   await page.goto('/building/demo-place')
   await expect(page.getByText('Not enough data for a summary.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Grade unavailable Rats & pests/ })).toBeVisible()
-  const grades = await page.getByRole('heading', { name: 'Building grades' }).boundingBox()
+  const grades = await page.getByRole('heading', { name: 'Building records' }).boundingBox()
   const map = await page.getByRole('heading', { name: 'What’s nearby?' }).boundingBox()
   const recent = await page.getByRole('heading', { name: 'Recent issues' }).boundingBox()
   expect(grades!.y).toBeLessThan(map!.y)

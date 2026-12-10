@@ -1,13 +1,13 @@
-# Hearthstone Hub
+# NYC Insight
 
-Hearthstone Hub helps NYC renters research building records and compare apartments. The approved React interface is in `frontend/`. The existing Next.js application at the repository root supplies the HTTP API, data adapters, scoring, and private account operations.
+NYC Insight helps NYC renters research building records and compare apartments. The approved React interface is in `frontend/`. The existing Next.js application at the repository root supplies the HTTP API, data adapters, scoring, and private account operations.
 
 The applications have separate npm dependencies, lockfiles, configuration, and environment files. The frontend starts with mock data while the backend is offline.
 
 ## Repository layout
 
 ```text
-gdg-apartments/
+repository/
 ├── frontend/              Approved React, TypeScript, and Vite application
 ├── src/                   Existing Next.js app, HTTP API, and server logic
 ├── scripts/               Existing ingestion, source checks, and database checks
@@ -21,7 +21,7 @@ gdg-apartments/
 └── README.md
 ```
 
-The backend remains at the root during this cleanup because teammates are actively changing these files and their deployment configuration. The coordinated migration described in [the architecture guide](docs/architecture.md) moves that existing application into a sibling `backend/` package after those changes are reconciled.
+The backend remains at the root during this cleanup because teammates are actively changing these files and their deployment configuration. The coordinated migration described in [the architecture guide](docs/ARCHITECTURE.md) moves that existing application into a sibling `backend/` package after those changes are reconciled.
 
 ## Frontend development
 
@@ -80,7 +80,7 @@ For local API development, use these settings in `frontend/.env.local`, start th
 ```dotenv
 VITE_DATA_PROVIDER=api
 VITE_API_BASE_URL=/api
-HEARTHSTONE_DEV_API_TARGET=http://localhost:3000
+NYC_INSIGHT_DEV_API_TARGET=http://localhost:3000
 ```
 
 The Vite proxy forwards `/api` and the legacy email callback to the backend. Frontend response schemas and adapters in `frontend/src/services/` map API responses into frontend models. The [API reference](docs/API.md) describes the existing endpoints.
@@ -89,7 +89,7 @@ Google, GitHub, and email links can sign users in through the browser's Supabase
 
 For independent deployment, build `frontend/` and serve its `dist/` directory with a history fallback to `index.html`. Route `/api/*` to the backend and keep the frontend callback with the frontend. Alternatively, a separate API origin requires backend CORS configuration. The existing backend uses the root Next.js build, `vercel.json`, and scheduled API routes.
 
-The root `npm run build` embeds the Vite application in `public/hearthstone/`, which Next.js serves on the same origin as the API. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the frontend build environment and allow the browser callback URL in Supabase to enable OAuth.
+The root `npm run build` embeds the Vite application in `public/nyc-insight/`, which Next.js serves on the same origin as the API. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the frontend build environment and allow the browser callback URL in Supabase to enable OAuth.
 
 ## Build and verify
 
@@ -116,7 +116,7 @@ The root TypeScript and ESLint checks exclude the independent frontend package. 
 
 ## Guest access, discovery and account setup
 
-The embedded Hearthstone frontend opens at the normal Next.js origin. Guests can search addresses, read reports, access the assistant, compare, and browse Map and Discover. The Saved page explains the verified-account requirement. Discovery priorities are kept on the device when browser storage is available. An account can import those priorities by consent.
+The embedded NYC Insight frontend opens at the normal Next.js origin. Guests can search addresses, read reports, access the assistant, compare, and browse Map and Discover. The Saved page explains the verified-account requirement. Discovery priorities are kept on the device when browser storage is available. An account can import those priorities by consent.
 
 Before enabling live production requests, apply the repository migrations in order, including the service budget, verified preference and discovery cache migrations added on December 3, 2026. Configure the Supabase URL, public key, server service-role key and a stable random `RATE_LIMIT_HASH_SECRET` of at least 32 characters. Production keeps expensive requests gated when the shared quota store is unavailable. Configure a unique `RATE_LIMIT_NAMESPACE` per environment. Vercel uses its trusted client-IP header. Set `RATE_LIMIT_TRUSTED_IP_HEADER` for another deployment only if its ingress overwrites the selected header.
 
@@ -143,3 +143,11 @@ The lazy canvas renderer uses matched footprint outlines and roof height. It pre
 Keep Supabase Auth CAPTCHA protection disabled for this deployment. Application quotas remain enabled at the origin.
 
 Service windows and caps use `RATE_LIMIT_<SERVICE>_WINDOW`, `_GUEST`, `_MEMBER`, and `_GLOBAL`, with the service name in uppercase and underscores. The defaults are 30/60 autocomplete requests per minute, 60/120 cached reports, 10/20 uncached reports, 60/120 map loads, 10/30 quick discovery requests per hour, 3/10 comprehensive requests per hour, 1/2 concurrent discovery searches, and 10/30 assistant messages per hour. Infra budgets cover model and NYC-source work before it starts.
+
+## NYC Insight branding rollout
+
+`shared/brand.ts` supplies the product name, tagline, and metadata. The existing project slug, deployed hostname, rate-limit namespace, authentication callback paths, account assertion header, and persisted browser keys remain compatible with installed sessions. Vite accepts the previous environment variable names during rollout. Scoring caches deliberately move to the current version.
+
+In Supabase Auth, update sender display text and active email subjects and bodies to **NYC Insight**. Suggested confirmation subject is **Confirm your NYC Insight account**. For a code-based confirmation template, use `<p>Your NYC Insight confirmation code is <strong>{{ .Token }}</strong>.</p>`. Keep `{{ .ConfirmationURL }}` where the active flow requires a link, including password recovery. See the [Supabase template variables](https://supabase.com/docs/guides/auth/auth-email-templates).
+
+In the Google Cloud OAuth consent settings, update the public app name and logo. Review any public Vercel project name, deployment domain, and separately managed social preview settings that users can see. If a hostname changes, update the configured Supabase Site URL, redirect allowlist, OAuth authorized origins, SMTP links, and Vercel domain together. Hosted branding changes require dashboard access and an authorized rollout.

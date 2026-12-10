@@ -8,7 +8,7 @@ Canonical live `/building/nyc-…` URLs render the embedded frontend report and 
 
 The Gemini context includes identity, record counts, source coverage, and up to 150 building/tax-lot records plus bounded nearby examples and type summaries. It explicitly reports omitted building records. Counts are not all complaint counts: each evidence record retains its kind and geographic scope. No rent or neighborhood is inferred. Synthetic demo reports are rejected.
 
-The prototype's Hearthstone Hub instructions, model (`gemini-3.5-flash-lite`), two attempts, and 429/503 retry behavior are reused. Each provider request has a 20-second timeout. Missing credentials, empty output, or exhausted/failed attempts produce a labeled deterministic summary from the report. This summary does not purport to answer the user's question. The unused legacy `/api/advisor` comparison endpoint has been removed. The comparison page continues to use deterministic ranking; the Shortlist Advisor explains that ranking through its own endpoint, separately from these report features.
+The prototype's NYC Insight instructions, model (`gemini-3.5-flash-lite`), two attempts, and 429/503 retry behavior are reused. Each provider request has a 20-second timeout. Missing credentials, empty output, or exhausted/failed attempts produce a labeled deterministic summary from the report. This summary does not purport to answer the user's question. The unused legacy `/api/advisor` comparison endpoint has been removed. The comparison page continues to use deterministic ranking; the Shortlist Advisor explains that ranking through its own endpoint, separately from these report features.
 
 `GEMINI_API_KEY` is read only in a `server-only` module. No provider errors or credentials are returned to the client. The route reuses existing origin protection, rate limiting and no-store responses. It is public like the building report; account and saved-building authorization are unchanged.
 
@@ -49,7 +49,7 @@ Summaries use a bounded, in-process cache (500 entries): successful results last
 The prompt requires supported strengths/concerns, exact scoped counts, and coverage caveats; it prohibits invented conditions or repairs. Summaries remain AI-generated and require verification. Missing credentials, empty reports, invalid model responses, and provider failures produce a labeled records-only fallback. Transport errors show a retry action; samples retain their existing sample summary without AI calls.
 
 
-## Ask Hearthstone about a shortlist
+## Ask about a shortlist
 
 `POST /api/ai/shortlist` accepts 2–3 unique canonical `nyc-` building IDs, optional five-category weights (0–5), and an optional trimmed situation (1–300 characters). It rejects sample/mixed IDs and client-supplied ranking fields. The server reloads reports and recomputes the ranking. The existing compare drawer presents AI, labeled fallback and sample-example states without changing Report Assistant or At a Glance routes.
 

@@ -1,12 +1,10 @@
 // Original NYC-style skyline art: walk-ups and towers with rooftop water towers and lit windows.
 // Generated from a fixed seed so it renders identically on every visit.
 
-export function WaterTowerIcon({ size = 18 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
-    strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
-    <path d="M6 7.5 12 3l6 4.5" />
-    <rect x="6" y="7.5" width="12" height="8" rx=".35" />
-    <path d="M8 15.5 6.5 21M16 15.5l1.5 5.5M12 15.5V21M7.3 18.5h9.4" />
+export function InsightIcon({ size }: { size: number }) {
+  return <svg width={size} height={size} viewBox="4 4 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5.5 25.5h21M7.5 25V14h6v11M13.5 25V9.5h6V25m0-10h5v10M16.5 9.5V6.5m0 7.5v1m0 3v1m-6-1v1m11.5 0v1" />
   </svg>
 }
 
